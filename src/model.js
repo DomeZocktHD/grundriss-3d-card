@@ -17,11 +17,18 @@ export function isOpen(st) {
 }
 export const isTilted = (st) => !!st && ["tilted", "gekippt", "kipp"].includes(st.state);
 
+// Im Dashboard selbst gewählte Symbole: { "sensor.x": "mdi:water" }
+let ownIcons = {};
+export const setOwnIcons = (map) => (ownIcons = map || {});
+export const ownIcon = (entity) => ownIcons[entity] || null;
+export const cleanIcon = (text) => { const t = String(text || "").trim().toLowerCase(); return !t ? "" : /^[a-z0-9_-]+:[a-z0-9_-]+$/.test(t) ? t : /^[a-z0-9-]+$/.test(t) ? `mdi:${t}` : null; };
+
 export function iconFor(entity, st) {
+  if (ownIcons[entity]) return ownIcons[entity];
   if (st?.attributes?.icon) return st.attributes.icon;
   const d = domainOf(entity), dc = st?.attributes?.device_class, on = st && ACTIVE.includes(st.state);
   if (d === "binary_sensor") return ({ motion: "mdi:motion-sensor", occupancy: "mdi:motion-sensor", window: "mdi:window-open", door: "mdi:door", smoke: "mdi:smoke-detector", moisture: "mdi:water-alert" })[dc] || "mdi:checkbox-blank-circle-outline";
-  if (d === "sensor") return ({ temperature: "mdi:thermometer", humidity: "mdi:water-percent", power: "mdi:flash" })[dc] || "mdi:eye";
+  if (d === "sensor") return ({ temperature: "mdi:thermometer", humidity: "mdi:water-percent", power: "mdi:flash", energy: "mdi:meter-electric", battery: "mdi:battery", illuminance: "mdi:brightness-5", carbon_dioxide: "mdi:molecule-co2", pressure: "mdi:gauge", moisture: "mdi:sprout" })[dc] || "mdi:eye";
   return ({ light: on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline", switch: "mdi:power-socket-de", climate: "mdi:thermostat", media_player: "mdi:speaker", cover: "mdi:window-shutter", fan: "mdi:fan", lock: on ? "mdi:lock-open" : "mdi:lock", vacuum: "mdi:robot-vacuum", lawn_mower: "mdi:robot-mower", device_tracker: "mdi:map-marker", water_heater: "mdi:water-boiler", remote: "mdi:remote", button: "mdi:gesture-tap-button", camera: "mdi:cctv", scene: "mdi:palette", script: "mdi:script-text-play", input_boolean: "mdi:toggle-switch", humidifier: "mdi:air-humidifier", siren: "mdi:alarm-light", valve: "mdi:valve" })[d] || "mdi:help-circle-outline";
 }
 

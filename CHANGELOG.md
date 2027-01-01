@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.3.0
+
+- Symbole von Lampen, Sensoren und allen anderen Entitäten lassen sich direkt im Dashboard ändern, mit Suche auf Deutsch
+- Gerätekarten zeigen jetzt ihr Symbol
+
 ## 1.2.0
 
 - Zehn Türarten: Raumtür, Glastür, Doppeltür, Schiebetür, Durchgang, Haustür mit und ohne Seitenteil, Terrassen- und Balkontüren

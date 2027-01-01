@@ -149,6 +149,10 @@ Unter **Möbel & Geräte** findest du über 100 Modelle mit Vorschaubild und Suc
 
 Im Editor einen Raum, den Garten, die Garage usw. antippen und links **Temperatursensor** und **Luftfeuchtigkeitssensor** wählen. Die Werte stehen mit farbigem Symbol auf dem Raumschild und als Ring-Anzeige oben auf der Raumseite. Drinnen heißt bei der Temperatur blau kalt, türkis kühl, grün angenehm (19 bis 24,5 °C), orange warm und rot heiß. Bei der Feuchtigkeit ist 40 bis 60 % ideal. Bei **Automatisch** nimmt die Karte die Sensoren, die in Home Assistant für den Bereich eingestellt sind, oder im Raum platzierte Geräte. Für draußen kannst du auch deine Wetter-Entität nehmen.
 
+## Symbole ändern
+
+Auf einer Gerätekarte (Raumseite oder linke Leiste) das Symbol links antippen und ein neues wählen. Die Suche versteht deutsche Wörter wie „Lampe“. Fehlt etwas, trage unten einen Namen von [Material Design Icons](https://pictogrammers.com/library/mdi/) ein. Alle auf einmal findest du unter **Einstellungen → Symbole ändern**. Die Auswahl gilt für alle Geräte und auch für die Symbole im 3D-Haus. Ändern können das nur Administratoren.
+
 ## Türen und Fenster
 
 Im Editor eine Tür oder ein Fenster antippen:

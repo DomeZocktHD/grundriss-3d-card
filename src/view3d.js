@@ -1,7 +1,7 @@
 // 3D-Ansicht (Three.js) mit HTML-Markern
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { roomClimate, LAMP_TYPES, kindOf, hasWalls, roomAt, lampsOf, daylight, windowLight, esc, domainOf, iconFor, isOpen, isTilted, lightColor, brightness, pointInPoly, centroid, wallsOf, projectOnSegment, ACTIVE } from "./model.js";
+import { roomClimate, LAMP_TYPES, kindOf, hasWalls, roomAt, lampsOf, daylight, windowLight, esc, domainOf, iconFor, ownIcon, isOpen, isTilted, lightColor, brightness, pointInPoly, centroid, wallsOf, projectOnSegment, ACTIVE } from "./model.js";
 
 import { lockClass, LOCK_STATES } from "./lock.js";
 import { AC_TYPES, climateAction, itemOn, MUSIC_TYPES, PASSABLE } from "./gadgets.js";
@@ -677,7 +677,7 @@ export class View3D {
     else     if (domain === "climate" && s?.attributes.temperature != null) text = `${s.attributes.temperature}°`;
     else if (domain === "sensor" && s) text = `${s.state} ${s.attributes.unit_of_measurement || ""}`;
     const cls = ["marker", domain, s && ACTIVE.includes(s.state) ? "on" : "", !s || s.state === "unavailable" ? "missing" : ""].join(" ");
-    const el = this.addLabel(`<ha-icon icon="${esc(icon || iconFor(entity, s))}"></ha-icon>${text ? `<span>${esc(text)}</span>` : ""}`, cls, pos, () => {});
+    const el = this.addLabel(`<ha-icon icon="${esc(ownIcon(entity) || icon || iconFor(entity, s))}"></ha-icon>${text ? `<span>${esc(text)}</span>` : ""}`, cls, pos, () => {});
     el.title = s?.attributes.friendly_name || entity;
     el.dataset.entity = entity;
     let timer, held = false;

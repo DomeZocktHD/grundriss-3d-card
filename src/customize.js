@@ -1,5 +1,6 @@
 // Einstellungen: Kacheln unten und sichtbare Elemente
-import { esc, domainOf, uid } from "./model.js";
+import { ICON_GROUPS } from "./icons.js";
+import { iconFor, esc, domainOf, uid } from "./model.js";
 import { mdi } from "./dashboard.js";
 
 export const ELEMENTS = [
@@ -99,4 +100,24 @@ export function readForm(panel, old, states) {
     a[what.slice(0, at)] = what.slice(at + 1);
   }
   return a;
+}
+
+// --- Symbole von Entitäten ---
+const nameOf = (id, states) => states[id]?.attributes.friendly_name || id;
+export function iconList(ids, states, icons) {
+  const list = [...new Set(ids)].filter((id) => states[id]).sort((a, b) => nameOf(a, states).localeCompare(nameOf(b, states)));
+  return `<button data-sub="">${mdi("arrow-left")} Einstellungen</button>
+    <p>Tippe auf eine Entität, um ihr Symbol zu ändern.</p>
+    <input type="search" data-filter="icons" placeholder="Entität suchen…" aria-label="Entität suchen">
+    <div class="iconrows" data-filterlist="icons">${list.map((id) => `<button data-iconfor="${esc(id)}" data-find="${esc(`${nameOf(id, states)} ${id}`.toLowerCase())}"><ha-icon icon="${esc(iconFor(id, states[id]))}"></ha-icon><span><b>${esc(nameOf(id, states))}</b><small>${esc(id)}</small></span>${icons[id] ? "<em>geändert</em>" : ""}</button>`).join("")}</div><p class="nohit" hidden>Nichts gefunden.</p>
+    ${Object.keys(icons).length ? `<button data-seticon="" data-id="*" class="danger">Alle auf Standard zurücksetzen</button>` : ""}`;
+}
+export function iconPicker(id, states, icons) {
+  const now = iconFor(id, states[id]), e = esc(id);
+  return `<div class="settings"><div class="iconnow"><ha-icon icon="${esc(now)}"></ha-icon><span><b>${esc(nameOf(id, states))}</b><small>${esc(now)}</small></span></div>
+    ${icons[id] ? `<button data-seticon="" data-id="${e}">Standard-Symbol wiederherstellen</button>` : ""}
+    <input type="search" data-filter="pick" placeholder="Symbol suchen, z. B. Lampe…" aria-label="Symbol suchen">
+    <div data-filterlist="pick">${Object.entries(ICON_GROUPS).map(([title, list]) => `<div class="icongroup"><h4>${title}</h4><div class="icons">${list.map(([n, words]) => `<button data-seticon="mdi:${n}" data-id="${e}" data-find="${esc(`${n} ${words} ${title}`.toLowerCase())}" class="${now === `mdi:${n}` ? "active" : ""}" title="${esc(words.split(" ")[0])}" aria-label="${esc(words.split(" ")[0])}">${mdi(n)}</button>`).join("")}</div></div>`).join("")}</div><p class="nohit" hidden>Nichts gefunden. Versuch es mit dem mdi-Namen unten.</p>
+    <label><span>Oder anderes Symbol eintragen (mdi-Name)</span><input data-iconname value="${icons[id] ? esc(icons[id]) : ""}" placeholder="z. B. mdi:flower-tulip"></label>
+    <p class="ferr" hidden></p><button data-iconsave="${e}" class="primary">Eingetragenes Symbol übernehmen</button></div>`;
 }

@@ -254,3 +254,11 @@ ha-icon{display:inline-flex;--mdc-icon-size:22px}
 .gauge small{display:block;font-size:12px;font-weight:600;color:var(--a)}
 @container (max-width:700px){.overlay .roomlabel small{display:flex;margin-top:1px}.roomlabel small em:not(.air){display:none}.roomlabel .air{font-size:10px;padding:1px 5px 1px 2px}.roomlabel .air ha-icon{--mdc-icon-size:12px}.gauge{padding:4px 12px 4px 5px}.gauge>svg{width:38px;height:38px}.gauge>ha-icon{left:14px}.gauge b{font-size:16px}}
 @container (max-width:700px){.roombar .rclimate{order:3;flex:1 0 100%}}
+.device .head{align-items:center}.ename{flex:1;min-width:0}.head.title h3{flex:1}
+.eicon{width:38px;height:38px;min-height:0;padding:0;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--secondary-background-color);color:var(--secondary-text-color);--mdc-icon-size:20px}
+.eicon ha-icon{--mdc-icon-size:20px}.eicon.on{background:color-mix(in srgb,var(--primary-color) 15%,transparent);color:var(--primary-color)}
+button.eicon:hover{outline:2px solid var(--primary-color)}
+.iconrows{display:flex;flex-direction:column;gap:6px}.iconrows button{display:flex;align-items:center;gap:12px;text-align:left}.iconrows span{flex:1;min-width:0;overflow-wrap:anywhere}.iconrows small{display:block;font-size:11px;color:var(--secondary-text-color)}.iconrows em{font-style:normal;font-size:11px;font-weight:600;color:var(--primary-color)}
+.iconrows ha-icon,.iconnow ha-icon{flex:none}
+.iconnow{display:flex;align-items:center;gap:14px;background:var(--secondary-background-color);border-radius:14px;padding:12px}.iconnow ha-icon{--mdc-icon-size:34px;color:var(--primary-color)}.iconnow small{display:block;color:var(--secondary-text-color)}
+.icongroup h4{margin:12px 0 6px}.icons button ha-icon{vertical-align:middle;--mdc-icon-size:24px}

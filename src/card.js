@@ -3,9 +3,9 @@ import { View3D } from "./view3d.js";
 import { airGauges } from "./air.js";
 import { styleKey, isExterior, fillDirections } from "./doors.js";
 import { Editor } from "./editor.js";
-import { roomClimate, areaEntities, entityShown, placedEntities, normalize, KINDS, kindOf, lampsOf, roomAt, emptyPlan, esc, domainOf, isOpen, ACTIVE, pointInPoly, projectOnSegment } from "./model.js";
+import { cleanIcon, iconFor, setOwnIcons, roomClimate, areaEntities, entityShown, placedEntities, normalize, KINDS, kindOf, lampsOf, roomAt, emptyPlan, esc, domainOf, isOpen, ACTIVE, pointInPoly, projectOnSegment } from "./model.js";
 import { Dashboard, mdi, time, dayLabel } from "./dashboard.js";
-import { ELEMENTS, NAV, showPage, tilesPage, tileForm, readForm, tileName } from "./customize.js";
+import { ELEMENTS, NAV, iconList, iconPicker, showPage, tilesPage, tileForm, readForm, tileName } from "./customize.js";
 import { isDoorLock, lockView, updateLock, lockInfo, lockClass } from "./lock.js";
 import css from "./style.css";
 
@@ -73,7 +73,16 @@ class Grundriss3DCard extends HTMLElement {
     }
     this.root.addEventListener("click", (e) => this.click(e));
     this.list = this.root.querySelector(".roomlist");
-    this.panel.addEventListener("input", (e) => { if (e.target.dataset.unlock) e.target.parentElement.style.setProperty("--p", e.target.value / 100); });
+    this.panel.addEventListener("input", (e) => {
+      const key = e.target.dataset.filter;
+      if (key) {
+        // Filtern ohne Neuzeichnen, damit der Cursor im Suchfeld bleibt
+        const words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean), list = this.panel.querySelector(`[data-filterlist="${key}"]`);
+        let hits = 0;
+        for (const el of list.querySelectorAll("[data-find]")) { const ok = words.every((w) => el.dataset.find.includes(w)); el.hidden = !ok; hits += ok; }
+        for (const g of list.querySelectorAll(".icongroup")) g.hidden = !g.querySelector("[data-find]:not([hidden])");
+        this.panel.querySelector(".nohit").hidden = hits > 0;
+      } if (e.target.dataset.unlock) e.target.parentElement.style.setProperty("--p", e.target.value / 100); });
     this.panel.addEventListener("keydown", (e) => { if (e.target.matches("input,select")) e.stopPropagation(); });
     const release = () => setTimeout(() => { if (this.sliding) { this.sliding = false; this.renderPanel(); this.renderRoom(); } }, 300);
     for (const area of [this.panel, this.list]) {
@@ -131,7 +140,8 @@ class Grundriss3DCard extends HTMLElement {
 
   // --- Anpassungen (Kacheln, sichtbare Elemente) ---
   setUi(value) {
-    this.ui = { hide: value?.hide || {}, actions: Array.isArray(value?.actions) ? value.actions : null };
+    this.ui = { hide: value?.hide || {}, actions: Array.isArray(value?.actions) ? value.actions : null, icons: value?.icons || {} };
+    setOwnIcons(this.ui.icons);
     this.dash.ui = this.ui;
     for (const [key, , selector] of ELEMENTS) {
       this.wrap.classList.toggle(`no-${key}`, !!this.ui.hide[key]);
@@ -148,8 +158,23 @@ class Grundriss3DCard extends HTMLElement {
     this.dash.update(this._hass);
     this.uiSaving = (this.uiSaving || 0) + 1;
     try { await this.save(next, `${this.key}_ui`); }
-    catch (err) { if (this.ui === applied) { this.setUi(before); this.dash.update(this._hass); this.renderPanel(true); } this.toast(`Nicht gespeichert: ${err.message || err}`); }
+    catch (err) { if (this.ui === applied) { this.setUi(before); this.dash.update(this._hass); this.update(); this.renderPanel(true); } this.toast(`Nicht gespeichert: ${err.message || err}`); }
     finally { this.uiSaving--; }
+  }
+
+  setIcon(id, icon) {
+    this.changeUi((ui) => {
+      if (id === "*") ui.icons = {};
+      else if (icon) ui.icons[id] = icon;
+      else delete ui.icons[id];
+    });
+    this.update();
+    if (this.target?.picker) this.openPanel(this.target.back);
+    else this.renderPanel(true);
+  }
+  // Alle Entitäten, die irgendwo im Dashboard auftauchen
+  shownIds() {
+    return [...this.allIds(), ...this.plan.floors.flatMap((f) => f.rooms.flatMap((r) => areaEntities(r, this._hass).filter((id) => entityShown(id, r, this._hass)))), ...Object.keys(this._hass.states).filter((id) => ["light", "media_player", "climate", "cover"].includes(domainOf(id)))].filter((id) => this._hass.states[id] && !["weather", "sun"].includes(domainOf(id)));
   }
 
   get canCustomize() { return this._hass.user?.is_admin !== false && !this.uiFailed; }
@@ -304,6 +329,7 @@ class Grundriss3DCard extends HTMLElement {
     if (key === "settings") {
       const sub = this.canCustomize && this.target.sub;
       const page = (title, html) => [title, `<div class="settings">${html}</div>`];
+      if (sub === "icons") return page("Symbole ändern", iconList(this.shownIds(), s, this.ui.icons));
       if (sub === "show") return page("Anzeige anpassen", showPage(this.ui, this.config.persons?.filter((id) => s[id]) || all("person"), s, all("lock").filter((id) => isDoorLock(id, this._hass, this.plan))));
       if (sub === "tiles") return page("Kacheln unten", tilesPage(this.dash.actionList(), s));
       if (sub === "form") return page(this.target.index < 0 ? "Neue Kachel" : "Kachel ändern", tileForm(this.dash.actionList()[this.target.index] || {}, s, this.ids));
@@ -312,7 +338,7 @@ class Grundriss3DCard extends HTMLElement {
       const fx = this.view?.fx || {};
       const toggle = (key, label, cls = "") => `<button data-fx="${key}" class="fx ${cls} ${fx[key] ? "on" : ""}" aria-pressed="${!!fx[key]}">${label}</button>`;
       const effects = `<h4>Effekte im Grundriss</h4>${toggle("on", fx.on ? "Effekte: an" : "Effekte: aus")}<div class="row">${toggle("wind", "Wind", "wind")}${toggle("music", "Musik", "music")}${toggle("heat", "Heizung", "heat")}</div>${toggle("animated", fx.animated ? "Darstellung: animiert" : "Darstellung: statisch")}<h4>Ansicht</h4>`;
-      return ["Einstellungen", `<div class="settings">${this.canCustomize ? `<h4>Dashboard</h4><button data-sub="tiles" class="primary">Kacheln unten bearbeiten</button><button data-sub="show" class="primary">Anzeige anpassen</button>` : ""}${effects}${admin ? `<button data-a="edit" class="primary">Grundriss bearbeiten</button>` : ""}<button data-a="mode">Tag/Nacht: ${mode}</button><button data-a="walls">Wände hoch/flach</button><button data-a="top">Ansicht von oben</button><button data-a="reset">Ansicht schräg</button><p>3D-Grundriss Version ${__VERSION__}</p></div>`];
+      return ["Einstellungen", `<div class="settings">${this.canCustomize ? `<h4>Dashboard</h4><button data-sub="tiles" class="primary">Kacheln unten bearbeiten</button><button data-sub="show" class="primary">Anzeige anpassen</button><button data-sub="icons" class="primary">Symbole ändern</button>` : ""}${effects}${admin ? `<button data-a="edit" class="primary">Grundriss bearbeiten</button>` : ""}<button data-a="mode">Tag/Nacht: ${mode}</button><button data-a="walls">Wände hoch/flach</button><button data-a="top">Ansicht von oben</button><button data-a="reset">Ansicht schräg</button><p>3D-Grundriss Version ${__VERSION__}</p></div>`];
     }
     const security = [...new Set([...all("lock").filter((id) => isDoorLock(id, this._hass, this.plan, this.ui.hide)), ...all("alarm_control_panel"), ...this.plan.floors.flatMap((f) => f.openings.map((o) => o.entity))])].filter(Boolean);
     const [title, ids] = { media: ["Musik und Medien", all("media_player")], light: ["Licht", all("light")], security: ["Sicherheit", security], cover: ["Rollläden", all("cover")], climate: ["Klima", all("climate")] }[key];
@@ -387,31 +413,40 @@ class Grundriss3DCard extends HTMLElement {
     if (d === "valve") body += `<div class="row">${btn("valve.open_valve", "Öffnen")}${btn("valve.close_valve", "Schließen")}</div>`;
     if (d === "sensor") state = `${s.state} ${a.unit_of_measurement || ""}`;
     if (d === "binary_sensor") state = ["window", "door", "opening", "garage_door"].includes(a.device_class) ? (on ? "Offen" : "Geschlossen") : state;
-    return `<div class="device"><div class="head"><div><b>${esc(a.friendly_name || id)}</b><small>${esc(state)}</small></div><button class="more" data-more="${e}" title="Alle Details">⋯</button></div>${body}</div>`;
+    const sign = `<ha-icon icon="${esc(iconFor(id, s))}"></ha-icon>`, tone = on ? "on" : "";
+    const badge = this.canCustomize ? `<button class="eicon ${tone}" data-iconfor="${e}" title="Symbol ändern" aria-label="Symbol von ${esc(a.friendly_name || id)} ändern">${sign}</button>` : `<span class="eicon ${tone}">${sign}</span>`;
+    return `<div class="device"><div class="head">${badge}<div class="ename"><b>${esc(a.friendly_name || id)}</b><small>${esc(state)}</small></div><button class="more" data-more="${e}" title="Alle Details">⋯</button></div>${body}</div>`;
   }
 
   renderPanel(force = false) {
     const t = this.target;
     // Einstellungen nur auf Anforderung neu zeichnen, sonst gehen Eingaben verloren
-    if (t?.nav === "settings" && !force) return;
+    if ((t?.nav === "settings" || t?.picker) && !force) return;
     this.panel.hidden = !t;
     if (!t) this.root.querySelectorAll(".rail [data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === "home"));
     if (!t || !this.plan) return;
     const isLock = domainOf(t.entity) === "lock" && this._hass.states[t.entity];
     const shown = isLock && this.panel.querySelector(".lockhero");
     if (!force && shown && shown.dataset.lockid === t.entity) return updateLock(shown, t.entity, this._hass, this.plan);
-    const [title, body] = t.nav ? this.navContent(t.nav) : isLock ? [isLock.attributes.friendly_name || "Türschloss", lockView(t.entity, this._hass, this.plan)] : ["Gerät", this.controls(t.entity)];
-    this.root.querySelectorAll(".rail [data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === (t.nav || "home")));
+    const [title, body] = t.picker ? ["Symbol wählen", iconPicker(t.picker, this._hass.states, this.ui.icons)] : t.nav ? this.navContent(t.nav) : isLock ? [isLock.attributes.friendly_name || "Türschloss", lockView(t.entity, this._hass, this.plan)] : ["Gerät", this.controls(t.entity)];
+    this.root.querySelectorAll(".rail [data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === (t.nav || t.back?.nav || "home")));
     const scroll = this.panel.scrollTop;
-    this.panel.innerHTML = `<div class="head title"><h3>${esc(title)}</h3><button data-a="close" aria-label="Schließen">✕</button></div>${body}`;
+    this.panel.innerHTML = `<div class="head title"><h3>${esc(title)}</h3>${t.picker && t.back ? `<button data-a="iconback" aria-label="Zurück">${mdi("arrow-left")}</button>` : ""}<button data-a="close" aria-label="Schließen">✕</button></div>${body}`;
     this.panel.scrollTop = scroll;
   }
 
   click(e) {
     const b = e.target.closest("button");
     if (!b || e.target.closest(".editor") || e.target.closest(".overlay")) return;
-    const { lock, lockact, sub, hide, tile, icon, i, a, floor, nav, act, fx, svc, id, value, more, alloff } = b.dataset;
-    if (lock) this.openPanel({ entity: lock });
+    const { iconfor, seticon, iconsave, lock, lockact, sub, hide, tile, icon, i, a, floor, nav, act, fx, svc, id, value, more, alloff } = b.dataset;
+    if (iconfor) this.openPanel({ picker: iconfor, back: this.target });
+    else if (seticon != null) { if (id !== "*" || confirm("Alle selbst gewählten Symbole zurücksetzen?")) this.setIcon(id, seticon); }
+    else if (iconsave) {
+      const icon = cleanIcon(this.panel.querySelector("[data-iconname]").value), err = this.panel.querySelector(".ferr");
+      if (icon) this.setIcon(iconsave, icon);
+      else { err.textContent = "Bitte einen gültigen Namen eintragen, z. B. mdi:flower-tulip."; err.hidden = false; }
+    }
+    else if (lock) this.openPanel({ entity: lock });
     else if (lockact) this.lockAction(id, lockact);
     else if (sub != null) this.openPanel({ nav: "settings", sub });
     else if (hide) { this.changeUi((ui) => { if (ui.hide[hide]) delete ui.hide[hide]; else ui.hide[hide] = true; }); this.renderPanel(true); }
@@ -437,7 +472,8 @@ class Grundriss3DCard extends HTMLElement {
       const [d, s] = svc.split(".");
       const data = value == null ? {} : s === "set_temperature" ? { temperature: +value } : { hvac_mode: value };
       this.call(d, s, id, data);
-    } else if (a === "close") this.openPanel(null);
+    } else if (a === "iconback") this.openPanel(this.target.back);
+    else if (a === "close") this.openPanel(null);
     else if (a === "mode" && this.view) {
       const next = { auto: "day", day: "night", night: "auto" }[this.view.mode];
       this.view.mode = next;

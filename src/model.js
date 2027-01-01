@@ -108,7 +108,7 @@ export function wallsOf(floor) {
 }
 
 // --- Bereiche, Lampen, Tageslicht ---
-export const KINDS = { room: "Zimmer", garage: "Garage", carport: "Carport", terrace: "Terrasse / Balkon", garden: "Garten" };
+export const KINDS = { room: "Zimmer", garage: "Garage", carport: "Carport", terrace: "Terrasse / Balkon", garden: "Garten", driveway: "Einfahrt / Hof" };
 export const kindOf = (r) => r.kind || "room";
 export const hasWalls = (r) => ["room", "garage"].includes(kindOf(r));
 
@@ -119,21 +119,23 @@ export function roomAt(floor, p) {
   return floor.rooms.filter((r) => pointInPoly(p, r.points)).sort((a, b) => hasWalls(b) - hasWalls(a) || areaOf(a.points) - areaOf(b.points))[0] || null;
 }
 
+// Deko, die nur schwach leuchtet
+const GLOWING = ["candle", "snowman", "starlight", "pumpkin", "pumpkins", "ghost", "skeleton", "cauldron", "candlearch", "pyramid", "adventwreath", "reindeer", "candycane", "icicles", "cake", "discoball", "heart", "lantern", "firebowl", "bats", "web"];
 // Möbel, die als Lampe gelten: [Lichthöhe, Stärke]
 export const LAMP_TYPES = { floorlamp: [1.4, 1], gardenlamp: [0.8, 0.8], tablelamp: [1.0, 0.7], ledstrip: [1.0, 0.7], stringlights: [1.6, 0.7] };
 
 export function lampsOf(floor, states) {
   const out = [];
-  const add = (o, h, strength = 1) => {
+  const add = (o, h, strength = 1, noRays = false) => {
     const st = o.entity && states[o.entity];
     if (st?.state !== "on") return;
     const level = brightness(st);
-    out.push({ x: o.x, y: o.y, h, level, color: lightColor(st), strength });
+    out.push({ x: o.x, y: o.y, h, level, color: lightColor(st), strength, noRays });
   };
   for (const d of floor.devices) if (domainOf(d.entity) === "light" || d.lamp) add(d, Math.min(d.h, 2.4));
   for (const m of floor.furniture) {
     if (LAMP_TYPES[m.type]) add(m, ...LAMP_TYPES[m.type]);
-    else if (["candle", "snowman", "starlight"].includes(m.type)) add(m, 0.8, 0.2);
+    else if (GLOWING.includes(m.type)) add(m, 0.8, 0.2, true);
     else if (m.type === "xmastree") add(m, 1.0, 0.3);
   }
   // Ein laufender Fernseher leuchtet schwach bläulich in den Raum
@@ -217,4 +219,28 @@ export function measureSource(floor, room, hass, kind, auto = false) {
 export function roomClimate(floor, room, hass) {
   const t = measureSource(floor, room, hass, "temp"), h = measureSource(floor, room, hass, "hum");
   return { temp: measure(t, hass, "temp"), hum: measure(h, hass, "hum"), ids: [t, h].filter(Boolean) };
+}
+
+// Was auf der Raumseite steht: [{ id, on, standard }]
+// Ein Sensor, dessen Wert oben schon als Ring steht, ist unten standardmäßig aus.
+// "@temp" und "@hum" in room.ents blenden die Ringe selbst aus.
+export function roomItems(floor, room, hass) {
+  const placed = new Set(placedEntities(floor, room)), air = [], above = new Set();
+  for (const kind of ["temp", "hum"]) {
+    const id = measureSource(floor, room, hass, kind);
+    if (!id || id.startsWith("weather.") || !hass.states[id]) continue;
+    air.push(id);
+    if (room.ents?.[`@${kind}`] !== false && id.startsWith("sensor.")) above.add(id);
+  }
+  return [...new Set([...placed, ...air, ...areaEntities(room, hass)])].filter((id) => hass.states[id]).map((id) => {
+    const standard = above.has(id) ? false : placed.has(id) || air.includes(id) || entityShown(id, { ...room, ents: null }, hass);
+    return { id, standard, above: above.has(id), on: room.ents?.[id] ?? standard };
+  });
+}
+// Speichert nur Abweichungen vom Standard
+export function setRoomItem(room, id, on, standard) {
+  const ents = { ...room.ents };
+  delete ents[id];
+  if (on !== standard) ents[id] = on;
+  if (Object.keys(ents).length) room.ents = ents; else delete room.ents;
 }

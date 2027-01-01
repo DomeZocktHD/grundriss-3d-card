@@ -1,7 +1,8 @@
 // 2D-Grundriss-Editor
-import { canMeasure, measure, measureSource, areaEntities, entityShown, placedEntities, iconFor, KINDS, kindOf, hasWalls, roomAt, areaOf, normalize, uid, esc, emptyPlan, DOMAINS, domainOf, defaultHeight, pointInPoly, centroid, projectOnSegment, wallsOf } from "./model.js";
+import { roomItems, setRoomItem, canMeasure, measure, measureSource, areaEntities, entityShown, placedEntities, iconFor, KINDS, kindOf, hasWalls, roomAt, areaOf, normalize, uid, esc, emptyPlan, DOMAINS, domainOf, defaultHeight, pointInPoly, centroid, projectOnSegment, wallsOf } from "./model.js";
 
-import { FLOOR_TYPES, floorType, floorCanvas, TILE_M } from "./textures.js";
+import { FLOOR_GROUPS, floorType, floorCanvas, TILE_M } from "./textures.js";
+import { settle, inWall } from "./snap.js";
 import { searchable } from "./combo.js";
 import { isDoorLock } from "./lock.js";
 import { fillDirections, inward, STYLES, styleKey, styleOf, sidesOf } from "./doors.js";
@@ -33,6 +34,8 @@ export class Editor {
     this.hass = hass;
     this.onSave = onSave;
     this.tool = "select";
+    this.snapOn = true;
+    try { this.snapOn = localStorage.getItem("grundriss-3d-snap") !== "0"; } catch {}
     this.sel = null;
     this.draft = null;
     this.history = [];
@@ -51,7 +54,7 @@ export class Editor {
         <button data-a="export">Export</button><button data-a="import">Import</button>
         <button data-a="cancel">Abbrechen</button><button data-a="save" class="primary">Speichern</button>
       </div>
-      <div class="bar tools">${TOOLS.map(([k, n]) => `<button data-tool="${k}">${n}</button>`).join("")}<span class="grow"></span><span class="modes"><button data-mode="plan">Draufsicht</button><button data-mode="both">Beides</button><button data-mode="d3">3D / Seite</button></span></div>
+      <div class="bar tools">${TOOLS.map(([k, n]) => `<button data-tool="${k}">${n}</button>`).join("")}<span class="grow"></span><button data-a="snap" title="Möbel und Geräte rasten an Wänden ein">Einrasten</button><span class="modes"><button data-mode="plan">Draufsicht</button><button data-mode="both">Beides</button><button data-mode="d3">3D / Seite</button></span></div>
       <div class="main"><div class="side"><p class="hint"></p><div class="props"></div></div><div class="work"><div class="canvaswrap"><canvas></canvas></div><div class="pane3d"><div class="view"></div><span class="tip3d">Ziehen dreht · Gegenstand ziehen verschiebt</span><div class="rot3d" hidden><button data-a="rotl" aria-label="Nach links drehen">↺ 45°</button><button data-a="rotr" aria-label="Nach rechts drehen">↻ 45°</button></div></div></div></div>
       <input type="file" class="bgfile" accept="image/*" hidden><input type="file" class="jsonfile" accept="application/json,.json" hidden>`;
     host.append(this.el);
@@ -137,10 +140,10 @@ export class Editor {
       if (!drag.moved) { this.snapshot(); drag.moved = true; }
       const o = this.selected;
       if (this.sel.type === "openings") { const w = this.nearestWall([drag.x + dx, drag.y + dy]); if (w) Object.assign(o, { x: w.x, y: w.y }); }
-      else { o.x = +(drag.x + dx).toFixed(2); o.y = +(drag.y + dy).toFixed(2); }
+      else { o.x = +(drag.x + dx).toFixed(2); o.y = +(drag.y + dy).toFixed(2); if (!e.altKey) this.settle(o); else this.guides = []; }
       this.draw();
     }, true);
-    const end = () => { this.view.controls.enabled = true; if (drag?.moved) this.refresh(); drag = null; };
+    const end = () => { this.guides = []; this.view.controls.enabled = true; if (drag?.moved) this.refresh(); drag = null; };
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", end);
     const dispose = this.view.dispose.bind(this.view);
@@ -217,6 +220,8 @@ export class Editor {
       f[to].push(isDevice ? { id: o.id, type, x: o.x, y: o.y, w: FURNITURE[type][1], d: FURNITURE[type][2], rot: o.rot || 0, entity: o.entity } : { id: o.id, entity: o.entity, x: o.x, y: o.y, h: defaultHeight(o.entity), rot: o.rot || 0 });
       this.sel = { type: to, id: o.id };
     }
+    this.settle(this.selected, "new");
+    this.guides = [];
     this.refresh();
   }
   lookField(o, current) {
@@ -251,6 +256,11 @@ export class Editor {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } else if (a === "delete") this.remove();
     else if ((a === "rotl" || a === "rotr") && this.canRotate) this.rotateBy(a === "rotl" ? -45 : 45);
+    else if (a === "snap") {
+      this.snapOn = !this.snapOn;
+      try { localStorage.setItem("grundriss-3d-snap", this.snapOn ? "1" : "0"); } catch {}
+      this.refresh();
+    } else if (a === "freeall") this.freeAll();
     else if (a === "openall") this.styleOpenings();
     else if (a === "styleall") {
       const src = this.selected;
@@ -335,7 +345,11 @@ export class Editor {
     const near = (o) => Math.hypot(o.x - p[0], o.y - p[1]);
     const dev = f.devices.find((d) => near(d) < tol);
     if (dev) return { type: "devices", id: dev.id };
-    const op = f.openings.find((o) => near(o) < Math.max(tol, o.width / 2));
+    // Türen und Fenster nur direkt auf der Wand greifen, sonst verdecken sie Möbel davor
+    const op = f.openings.find((o) => {
+      const a = this.nearestWall([o.x, o.y])?.angle || 0, dx = p[0] - o.x, dy = p[1] - o.y;
+      return Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) < Math.max(o.width / 2, tol) && Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) < Math.max(0.1, 7 / this.scale);
+    });
     if (op) return { type: "openings", id: op.id };
     const inside = (m) => {
       const a = (-(m.rot || 0) * Math.PI) / 180, dx = p[0] - m.x, dy = p[1] - m.y;
@@ -348,6 +362,18 @@ export class Editor {
     return room ? { type: "rooms", id: room.id } : null;
   }
   get selected() { return this.sel && this.floor[this.sel.type].find((o) => o.id === this.sel.id); }
+
+  // --- Einrasten an Wänden ---
+  settle(o, align) {
+    this.guides = this.snapOn && o && ["furniture", "devices"].includes(this.sel?.type) ? settle(o, this.floor, this.hass.states, { align }) : [];
+  }
+  // Alles, was auf dieser Etage in einer Wand steckt
+  stuck() { return [...this.floor.furniture, ...this.floor.devices].filter((o) => inWall(o, this.floor, this.hass.states)); }
+  freeAll() {
+    this.snapshot();
+    for (const o of this.stuck()) settle(o, this.floor, this.hass.states, { snap: false });
+    this.refresh();
+  }
 
   // --- Drehen ---
   get canRotate() { return !!this.selected && ["furniture", "devices"].includes(this.sel.type); }
@@ -414,7 +440,7 @@ export class Editor {
       // Eckpunkt des ausgewählten Raums ziehen
       const turn = this.openingButtons().find((b) => Math.hypot(b.x - s[0], b.y - s[1]) < 17);
       if (turn) { const o = this.selected; this.setDirection(turn.key === "flip" ? !o.flip : !!o.flip, turn.key === "mirror" ? !o.mirror : !!o.mirror); return; }
-      if (this.overHandle(s)) { this.drag = { kind: "rotate", moved: false }; return; }
+      if (this.overHandle(s)) { const { x, y } = this.selected; this.drag = { kind: "rotate", x, y, moved: false }; return; }
       const o = this.selected;
       const vi = this.sel?.type === "rooms" ? o.points.findIndex((v) => Math.hypot(v[0] - p[0], v[1] - p[1]) < 12 / this.scale) : -1;
       if (vi >= 0) this.drag = { kind: "vertex", vi, start: p, moved: false };
@@ -459,7 +485,9 @@ export class Editor {
       const deg = (Math.atan2(-(s[0] - cx), s[1] - cy) * 180) / Math.PI, rot = ((Math.round(deg / step) * step) % 360 + 360) % 360;
       if (rot === (o.rot || 0)) return;
       if (!g.moved) { this.snapshot(); g.moved = true; }
-      o.rot = rot;
+      // Vom Startpunkt aus neu einpassen, damit der Gegenstand beim Drehen nicht wandert
+      Object.assign(o, { rot, x: g.x, y: g.y });
+      this.settle(o, "none");
     } else if (g) {
       const dx = Math.round((p[0] - g.start[0]) * 10) / 10, dy = Math.round((p[1] - g.start[1]) * 10) / 10;
       if (!g.moved && !dx && !dy) return;
@@ -472,7 +500,7 @@ export class Editor {
       } else if (this.sel.type === "openings") {
         const w = this.nearestWall(p);
         if (w) Object.assign(o, { x: w.x, y: w.y });
-      } else { o.x = +(g.orig.x + dx).toFixed(2); o.y = +(g.orig.y + dy).toFixed(2); }
+      } else { o.x = +(g.orig.x + dx).toFixed(2); o.y = +(g.orig.y + dy).toFixed(2); if (!e.altKey) this.settle(o); else this.guides = []; }
     }
     this.draw();
   }
@@ -486,6 +514,7 @@ export class Editor {
       if (Math.abs(a[0] - b[0]) >= 0.5 && Math.abs(a[1] - b[1]) >= 0.5) this.addRoom([[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]);
     } else if (this.tap && Math.hypot(s[0] - this.tap.s[0], s[1] - this.tap.s[1]) < 8) this.place(this.world(s));
     const moved = this.drag?.moved;
+    this.guides = [];
     this.tap = this.drag = null;
     if (moved) this.refresh(); else this.draw();
   }
@@ -531,6 +560,8 @@ export class Editor {
       const item = { id: uid(), type: this.furnPick, x: +p[0].toFixed(2), y: +p[1].toFixed(2), w, d, rot: 0, entity: "" };
       this.floor.furniture.push(item);
       this.sel = { type: "furniture", id: item.id };
+      this.settle(item, "new");
+      this.guides = [];
       this.furnPick = null;
       this.tool = "select";
       this.refresh();
@@ -539,6 +570,8 @@ export class Editor {
       const item = { id: uid(), entity: this.pick, x: +p[0].toFixed(2), y: +p[1].toFixed(2), h: defaultHeight(this.pick) };
       this.floor.devices.push(item);
       this.sel = { type: "devices", id: item.id };
+      this.settle(item, "new");
+      this.guides = [];
       this.tool = "select";
       this.pick = null;
       this.refresh();
@@ -554,19 +587,8 @@ export class Editor {
   }
 
   // --- Entitäten eines Raums ein-/ausblenden ---
-  roomEntities(room) {
-    const placed = new Set(placedEntities(this.floor, room));
-    const ids = [...new Set([...placed, ...areaEntities(room, this.hass)])].filter((id) => this.hass.states[id]);
-    return ids.map((id) => ({ id, placed: placed.has(id), on: placed.has(id) ? room.ents?.[id] !== false : entityShown(id, room, this.hass) }));
-  }
-  setEntity(room, item, on) {
-    // Nur Abweichungen vom Standard speichern
-    const ents = { ...room.ents };
-    delete ents[item.id];
-    const standard = item.placed || entityShown(item.id, { ...room, ents: null }, this.hass);
-    if (on !== standard) ents[item.id] = on;
-    if (Object.keys(ents).length) room.ents = ents; else delete room.ents;
-  }
+  roomEntities(room) { return roomItems(this.floor, room, this.hass); }
+  setEntity(room, item, on) { setRoomItem(room, item.id, on, item.standard); }
   toggleEntity(id) {
     const room = this.selected, item = this.roomEntities(room).find((i) => i.id === id);
     if (!item) return;
@@ -595,7 +617,7 @@ export class Editor {
     groups.push(["Weitere", [...new Set(list.map((i) => domainOf(i.id)))].filter((d) => !known.includes(d))]);
     box.innerHTML = groups.map(([title, domains]) => {
       const own = list.filter((i) => domains.includes(domainOf(i.id))).sort((a, b) => this.name(a.id).localeCompare(this.name(b.id)));
-      return own.length ? `<h5>${title}</h5>${own.map((i) => { const s = this.hass.states[i.id], name = esc(this.name(i.id)); return `<div class="srow ${i.on ? "" : "dim"}" title="${esc(i.id)}"><ha-icon icon="${esc(iconFor(i.id, s))}"></ha-icon><span>${name}<small>${esc(s.state)} ${esc(s.attributes.unit_of_measurement || "")}</small></span><button class="sw ${i.on ? "on" : ""}" role="switch" aria-checked="${i.on}" aria-label="${name}" data-ent="${esc(i.id)}"><i></i></button></div>`; }).join("")}` : "";
+      return own.length ? `<h5>${title}</h5>${own.map((i) => { const s = this.hass.states[i.id], name = esc(this.name(i.id)); return `<div class="srow ${i.on ? "" : "dim"}" title="${esc(i.id)}"><ha-icon icon="${esc(iconFor(i.id, s))}"></ha-icon><span>${name}<small>${esc(s.state)} ${esc(s.attributes.unit_of_measurement || "")}${i.above && !i.on ? " · steht schon oben" : ""}</small></span><button class="sw ${i.on ? "on" : ""}" role="switch" aria-checked="${i.on}" aria-label="${name}" data-ent="${esc(i.id)}"><i></i></button></div>`; }).join("")}` : "";
     }).join("") || "<p>Nichts gefunden.</p>";
     box.scrollTop = top;
   }
@@ -663,6 +685,7 @@ export class Editor {
     this.el.querySelector(".floors").innerHTML = this.plan.floors.map((f, i) => `<button data-floor="${i}" class="${i === this.fi ? "active" : ""}">${esc(f.name)}</button>`).join("");
     this.el.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("active", b.dataset.tool === this.tool));
     this.el.querySelector(".hint").textContent = HINTS[this.tool];
+    this.el.querySelector('[data-a="snap"]').classList.toggle("active", this.snapOn);
     this.el.querySelector(".rot3d").hidden = !this.canRotate;
     this.renderProps();
     this.draw();
@@ -694,7 +717,8 @@ export class Editor {
       return;
     }
     if (!o) {
-      box.innerHTML = field("Name der Etage", `<input data-k="floorname" value="${esc(this.floor.name)}">`)
+      const stuck = this.stuck().length;
+      box.innerHTML = (stuck ? `<div class="stuck"><b>${stuck} ${stuck === 1 ? "Gegenstand steckt" : "Gegenstände stecken"} in einer Wand</b><button data-a="freeall" class="primary">Alle herausrücken</button></div>` : "") + field("Name der Etage", `<input data-k="floorname" value="${esc(this.floor.name)}">`)
         + (this.plan.floors.length > 1 ? `<p class="hint">Reihenfolge oben = von unten nach oben.</p><div class="row"><button data-a="floordown">Etage tiefer</button><button data-a="floorup">Etage höher</button></div>` : "")
         + (this.fi > 0 && !this.floor.rooms.length ? `<button data-a="copyfloor">Wände der Etage darunter übernehmen</button>` : "")
         + colors("Außenwände", "facade", this.floor.facade, WALL_COLORS, "#dcd3c4")
@@ -705,11 +729,11 @@ export class Editor {
       const isRect = o.points.length === 4 && new Set(xs).size === 2 && new Set(ys).size === 2;
       const areas = Object.values(this.hass.areas || {});
       box.innerHTML = field("Name", `<input data-k="name" value="${esc(o.name)}">`)
-        + field("Boden", `<select data-k="floor">${Object.entries(FLOOR_TYPES).map(([k, n]) => `<option value="${k}" ${k === (o.floor || "auto") ? "selected" : ""}>${n}</option>`).join("")}</select>`)
+        + field("Art", `<select data-k="kind">${Object.entries(KINDS).map(([k, n]) => `<option value="${k}" ${k === kindOf(o) ? "selected" : ""}>${n}</option>`).join("")}</select>`)
+        + field("Boden", `<select data-k="floor"><option value="auto">Automatisch</option>${(hasWalls(o) && kindOf(o) === "room" ? ["Innen", "Außen"] : ["Außen", "Innen"]).map((g) => [g, FLOOR_GROUPS[g]]).map(([g, list]) => `<optgroup label="${g}">${Object.entries(list).map(([k, n]) => `<option value="${k}" ${k === (o.floor || "auto") ? "selected" : ""}>${n}</option>`).join("")}</optgroup>`).join("")}</select>`)
         + colors("Bodenfarbe", "floorColor", o.floorColor, FLOOR_COLORS, "#c08a55")
         + (hasWalls(o) ? colors("Wandfarbe", "wall", o.wall, WALL_COLORS, "#f3eee4") : "")
         + `<button data-a="styleall">Boden und Wände für alle Zimmer</button>`
-        + field("Art", `<select data-k="kind">${Object.entries(KINDS).map(([k, n]) => `<option value="${k}" ${k === kindOf(o) ? "selected" : ""}>${n}</option>`).join("")}</select>`)
         + (isRect ? field("Breite (m)", num("w", Math.max(...xs) - Math.min(...xs))) + field("Tiefe (m)", num("d", Math.max(...ys) - Math.min(...ys))) : "<p>Ecken direkt im Plan ziehen.</p>")
         + field("Temperatursensor", this.measureSelect(o, "temp")) + field("Luftfeuchtigkeitssensor", this.measureSelect(o, "hum"))
         + (areas.length ? field("HA-Bereich", `<select data-k="area"><option value="">– keiner –</option>${areas.map((a) => `<option value="${esc(a.area_id)}" ${a.area_id === o.area ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select>`) + `<button data-a="auto">Geräte des Bereichs einfügen</button>` : "")
@@ -782,6 +806,7 @@ const fits = linksOf(o.type) || ["light", "switch"];
       if (n >= 0.5) o.points = o.points.map((p) => { const q = [...p]; if (q[axis] > min) q[axis] = +(min + n).toFixed(2); return q; });
     } else if (k === "width" || k === "h") { if (n > 0) o[k] = n; }
     else o[k] = v;
+    if (["rot", "w", "d"].includes(k)) { this.settle(o, "none"); this.guides = []; }
     this.refresh();
   }
 
@@ -860,7 +885,7 @@ const fits = linksOf(o.type) || ["light", "switch"];
     for (const r of [...f.rooms].sort((a, b) => hasWalls(a) - hasWalls(b) || areaOf(b.points) - areaOf(a.points))) {
       const on = this.sel?.id === r.id;
       path(r.points, true);
-      g.fillStyle = on ? "rgba(3,169,244,.25)" : { garden: "rgba(76,160,60,.28)", terrace: "rgba(184,138,94,.35)", carport: "rgba(100,116,139,.3)", garage: "rgba(100,116,139,.22)" }[kindOf(r)] || "rgba(128,140,160,.15)";
+      g.fillStyle = on ? "rgba(3,169,244,.25)" : { garden: "rgba(76,160,60,.28)", driveway: "rgba(120,113,105,.35)", terrace: "rgba(184,138,94,.35)", carport: "rgba(100,116,139,.3)", garage: "rgba(100,116,139,.22)" }[kindOf(r)] || "rgba(128,140,160,.15)";
       g.fill();
       // Bodenbelag wie in der 3D-Ansicht
       const type = floorType(r), pattern = g.createPattern(floorCanvas(type, r.floorColor), "repeat"), k = (TILE_M[type] * this.scale) / 512;
@@ -924,6 +949,8 @@ const fits = linksOf(o.type) || ["light", "switch"];
       g.font = "11px sans-serif";
       if (this.sel?.id === d.id || this.scale > 55) g.fillText(this.name(d.entity), p[0], p[1] + 20);
     }
+    // Wand hervorheben, an der gerade eingerastet ist
+    for (const w of this.guides || []) { g.strokeStyle = "#03a9f4"; g.lineWidth = 4; g.beginPath(); g.moveTo(...this.screen(w.a)); g.lineTo(...this.screen(w.b)); g.stroke(); }
     for (const b of this.openingButtons()) {
       g.beginPath(); g.arc(b.x, b.y, 13, 0, 7); g.fillStyle = "#03a9f4"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 3; g.stroke();
       g.fillStyle = "#fff"; g.font = "bold 16px sans-serif"; g.fillText(b.label, b.x, b.y + 1);

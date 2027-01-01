@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.4.0
+
+- Möbel und Geräte rasten im Editor an Wänden ein und können nicht mehr in der Wand verschwinden
+- Heizkörper, Klimaanlage, Wandfernseher und andere Wandgeräte drehen sich beim Ziehen mit dem Rücken zur Wand
+- Auf jeder Raumseite blendest du mit "Anpassen" Karten und die Ring-Anzeigen direkt im Dashboard ein und aus
+- Temperatur- und Feuchtigkeitssensoren, die oben schon als Ring stehen, erscheinen unten nicht mehr doppelt
+- Möbel vor einem Fenster lassen sich im Editor besser greifen
+- Neue Raumart „Einfahrt / Hof“ und neue Beläge: Pflaster, Kopfsteinpflaster, Teer, Kies, Rasengitter und Sand
+- 35 neue Deko-Modelle: Halloween (Kürbislaterne, Gespenst, Skelett, Hexenkessel …), Weihnachten (Schwibbogen, Pyramide, Rentier …), Ostern, Party und Alltag. Viele leuchten oder bewegen sich, wenn das verknüpfte Gerät an ist
+- Ein Knopf rückt alles heraus, was in vorhandenen Plänen noch in einer Wand steckt
+
 ## 1.3.0
 
 - Symbole von Lampen, Sensoren und allen anderen Entitäten lassen sich direkt im Dashboard ändern, mit Suche auf Deutsch

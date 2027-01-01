@@ -240,7 +240,7 @@ export class View3D {
     const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat(0xffffff, floorTexture(type, room.floorColor), TILE_M[type]));
     mesh.rotation.x = -Math.PI / 2;
     // Außenflächen etwas tiefer, damit sich das Haus abhebt
-    mesh.position.y = { garden: -0.03, terrace: -0.015 }[kind] || 0;
+    mesh.position.y = { garden: -0.03, driveway: -0.022, terrace: -0.015 }[kind] || 0;
     mesh.userData.room = { floor: floor.id, id: room.id };
     g.add(mesh);
     this.floorMeshes.push(mesh);
@@ -520,7 +520,8 @@ export class View3D {
       on, color, level, anim: this.anim, glow, mat: this.matAt(f.x, f.y), heating: action === "heating", screen: () => this.screen(s),
       glowAt: (c, x, y, pz, size) => late.push((n) => { const sp = glow(); sp.material.color.set(c); sp.position.set(x, y, pz); sp.scale.setScalar(size); n.add(sp); }),
       puff: (y, c, scale, pz) => late.push((n) => puff(n, this.anim, { y, color: c, scale, z: pz })),
-      rain: (x, y, pz, r0) => late.push((n) => water(n, this.anim, 60, (k, p) => [x + Math.cos(k * 2.4) * r0 * Math.sqrt((k % 9) / 9), y * (1 - p * p) + 0.06, pz + Math.sin(k * 2.4) * r0 * Math.sqrt((k % 9) / 9)])),
+      rain: (x, y, pz, r0) => late.push((n) => water(n, this.anim, 60, (k, p) => [x + Math.cos(k * 1.7) * r0 * Math.sqrt((k % 9) / 9), y * (1 - p * p) + 0.06, pz + Math.sin(k * 1.7) * r0 * Math.sqrt((k % 9) / 9)])),
+      jet: (y, low, r0) => late.push((n) => water(n, this.anim, 70, (k, p) => { const a = k * 1.7; return [Math.cos(a) * r0 * p, y + p * 0.5 - p * p * (0.5 + y - low), Math.sin(a) * r0 * p]; })),
       spray: (y) => late.push((n) => water(n, this.anim, 90, (k, p, t) => { const a = Math.sin(t * 0.8) * 1.1 + (k % 6) * 0.1, d0 = p * 1.9; return [Math.sin(a) * d0, y + p * 1.5 - p * p * 1.72, Math.cos(a) * d0]; })),
     });
     late.forEach((fn) => fn(node));

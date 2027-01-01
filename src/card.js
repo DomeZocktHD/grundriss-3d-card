@@ -4,7 +4,7 @@ import { View3D } from "./view3d.js";
 import { airGauges } from "./air.js";
 import { styleKey, isExterior, fillDirections } from "./doors.js";
 import { Editor } from "./editor.js";
-import { cleanIcon, iconFor, setOwnIcons, roomClimate, areaEntities, entityShown, placedEntities, normalize, KINDS, kindOf, lampsOf, roomAt, emptyPlan, esc, domainOf, isOpen, ACTIVE, pointInPoly, projectOnSegment } from "./model.js";
+import { roomItems, setRoomItem, cleanIcon, iconFor, setOwnIcons, roomClimate, areaEntities, entityShown, placedEntities, normalize, KINDS, kindOf, lampsOf, roomAt, emptyPlan, esc, domainOf, isOpen, ACTIVE, pointInPoly, projectOnSegment } from "./model.js";
 import { Dashboard, mdi, time, dayLabel } from "./dashboard.js";
 import { ELEMENTS, NAV, iconList, iconPicker, showPage, tilesPage, tileForm, readForm, tileName } from "./customize.js";
 import { isDoorLock, lockView, updateLock, lockInfo, lockClass } from "./lock.js";
@@ -120,7 +120,7 @@ class Grundriss3DCard extends HTMLElement {
     if (this.unsubs || !this.plan) return;
     const listen = (key, fn) => this._hass.connection.subscribeMessage((msg) => fn(msg.value), { type: "frontend/subscribe_system_data", key });
     this.unsubs = [
-      listen(this.key, (v) => { if (v?.floors && !this.editor && JSON.stringify(v) !== JSON.stringify(this.plan)) { this.plan = fillDirections(normalize(v)); this.update(true); } }),
+      listen(this.key, (v) => { if (v?.floors && !this.editor && !this.planSaving && JSON.stringify(v) !== JSON.stringify(this.plan)) { this.plan = fillDirections(normalize(v)); this.update(true); } }),
       listen(`${this.key}_ui`, (v) => { if (v && !this.uiSaving && JSON.stringify(v) !== JSON.stringify(this.ui)) { this.setUi(v); this.update(); this.renderPanel(this.target?.sub !== "form"); } }),
     ];
     // Ältere HA-Versionen kennen das Abo nicht; dann eben ohne Live-Abgleich
@@ -255,7 +255,30 @@ class Grundriss3DCard extends HTMLElement {
     return { ...floor, rooms: [room], devices: floor.devices.filter(mine), furniture: floor.furniture.filter(mine), openings: floor.openings.filter(onEdge).map((o) => (o.type === "garage" ? o : { ...o, style: styleKey(o, floor), ext: isExterior(o, floor) })) };
   }
 
+  get canEditPlan() { return this._hass.user?.is_admin !== false && !this.loadFailed; }
+
+  // Kleine Änderung am Plan direkt aus dem Dashboard: sofort anzeigen, speichern, bei Fehler zurück
+  async changePlan(change) {
+    const before = this.plan, next = structuredClone(before);
+    change(next);
+    this.plan = next;
+    this.update();
+    this.planSaving = (this.planSaving || 0) + 1;
+    try { await this.save(next); }
+    catch (err) { if (this.plan === next) { this.plan = before; this.update(); } this.toast(`Nicht gespeichert: ${err.message || err}`); }
+    finally { this.planSaving--; }
+  }
+  toggleVisible(key) {
+    const { floor, room } = this.currentRoom(), item = roomItems(floor, room, this._hass).find((i) => i.id === key);
+    const gauge = key.startsWith("@"), on = gauge ? room.ents?.[key] !== false : item?.on;
+    this.changePlan((plan) => {
+      const target = plan.floors.find((f) => f.id === floor.id).rooms.find((r) => r.id === room.id);
+      setRoomItem(target, key, !on, gauge ? true : item.standard);
+    });
+  }
+
   openRoom(r) {
+    this.roomEdit = false;
     this.roomView = r;
     this.target = null;
     this.update(true);
@@ -263,6 +286,7 @@ class Grundriss3DCard extends HTMLElement {
   }
 
   closeRoom() {
+    this.roomEdit = false;
     this.roomView = null;
     this.target = null;
     this.update(true);
@@ -272,21 +296,24 @@ class Grundriss3DCard extends HTMLElement {
     const current = this.currentRoom();
     if (!current) return;
     const { floor, room } = current, s = this._hass.states;
-    const air = roomClimate(floor, room, this._hass), box = this.root.querySelector(".rclimate"), gauges = airGauges(air, room, this._hass);
+    const air = roomClimate(floor, room, this._hass), box = this.root.querySelector(".rclimate"), gauges = airGauges(air, room, this._hass, this.roomEdit && this.canEditPlan);
     if (box.dataset.html !== gauges) { box.innerHTML = gauges; box.dataset.html = gauges; }
-    // Platzierte Entitäten sind immer dabei, außer sie wurden für diesen Raum ausgeblendet
-    const ids = [...new Set([...placedEntities(floor, room).filter((id) => room.ents?.[id] !== false), ...air.ids.filter((id) => s[id] && !id.startsWith("weather.") && room.ents?.[id] !== false), ...areaEntities(room, this._hass).filter((id) => entityShown(id, room, this._hass))])];
+    const edit = this.roomEdit && this.canEditPlan, items = roomItems(floor, room, this._hass), vis = new Map(items.map((i) => [i.id, i]));
+    this.wrap.classList.toggle("roomedit", !!edit);
+    const ids = items.filter((i) => i.on || edit).map((i) => i.id);
     const lit = ids.filter((id) => domainOf(id) === "light" && s[id]?.state === "on");
     this.root.querySelector(".roombar h2").textContent = room.name;
-    this.root.querySelector(".roombar .actions").innerHTML = lit.length ? `<button data-alloff="${lit.map(esc).join(",")}">Licht im Raum aus</button>` : "";
+    this.root.querySelector(".roombar .actions").innerHTML = (lit.length && !edit ? `<button data-alloff="${lit.map(esc).join(",")}">Licht im Raum aus</button>` : "") + (this.canEditPlan ? `<button data-a="roomedit" class="${edit ? "primary" : ""}">${edit ? `${mdi("check")} Fertig` : `${mdi("eye-outline")} Anpassen`}</button>` : "");
     const groups = [["Licht", ["light"]], ["Schalter und Geräte", ["switch", "input_boolean", "fan", "humidifier", "vacuum", "lawn_mower", "siren", "valve"]], ["Türschloss", ["lock"]], ["Klima", ["climate"]], ["Medien", ["media_player"]], ["Rollläden", ["cover"]], ["Sensoren", ["binary_sensor", "sensor", "camera"]]];
     const known = groups.flatMap((g) => g[1]);
     groups.push(["Weitere", [...new Set(ids.map(domainOf))].filter((d) => !known.includes(d))]);
     const scroll = this.list.scrollTop;
-    this.list.innerHTML = groups.map(([title, domains]) => {
+    const card = (id) => { const i = vis.get(id), name = esc(s[id].attributes.friendly_name || id); return edit ? `<div class="vis ${i.on ? "" : "hid"}">${this.controls(id)}<button class="eye" data-vis="${esc(id)}" aria-pressed="${i.on}" aria-label="${name} ${i.on ? "ausblenden" : "einblenden"}">${mdi(i.on ? "eye" : "eye-off")}<span>${i.on ? "Sichtbar" : i.above ? "Aus – steht schon oben" : "Ausgeblendet"}</span></button></div>` : this.controls(id); };
+    this.list.innerHTML = (edit ? `<p class="edithint">Tippe auf eine Karte oder einen Ring oben, um sie ein- oder auszublenden. Im 3D-Bild bleiben platzierte Geräte sichtbar.</p>` : "") + groups.map(([title, domains]) => {
       const own = ids.filter((id) => domains.includes(domainOf(id)));
-      return own.length ? `<section><h3>${title}</h3>${own.map((id) => this.controls(id)).join("")}</section>` : "";
-    }).join("") || `<p>Noch keine Entitäten in diesem Raum. Setze im Editor Geräte hinein, weise dem Raum einen Home-Assistant-Bereich zu oder blende dort Entitäten ein.</p>`;
+      return own.length ? `<section><h3>${title}</h3>${own.map(card).join("")}</section>` : "";
+    }).join("");
+    if (!ids.length) this.list.innerHTML = `<p>${items.length ? "Alle Entitäten dieses Raums sind ausgeblendet. Über „Anpassen“ kannst du sie wieder einblenden." : "Noch keine Entitäten in diesem Raum. Setze im Editor Geräte hinein oder weise dem Raum einen Home-Assistant-Bereich zu."}</p>`;
     this.list.scrollTop = scroll;
   }
 
@@ -440,8 +467,10 @@ class Grundriss3DCard extends HTMLElement {
   click(e) {
     const b = e.target.closest("button");
     if (!b || e.target.closest(".editor") || e.target.closest(".overlay")) return;
-    const { iconfor, seticon, iconsave, lock, lockact, sub, hide, tile, icon, i, a, floor, nav, act, fx, svc, id, value, more, alloff } = b.dataset;
-    if (iconfor) this.openPanel({ picker: iconfor, back: this.target });
+    const { vis, iconfor, seticon, iconsave, lock, lockact, sub, hide, tile, icon, i, a, floor, nav, act, fx, svc, id, value, more, alloff } = b.dataset;
+    if (vis) this.toggleVisible(vis);
+    else if (a === "roomedit") { this.roomEdit = !this.roomEdit; this.openPanel(null); this.renderRoom(); }
+    else if (iconfor) this.openPanel({ picker: iconfor, back: this.target });
     else if (seticon != null) { if (id !== "*" || confirm("Alle selbst gewählten Symbole zurücksetzen?")) this.setIcon(id, seticon); }
     else if (iconsave) {
       const icon = cleanIcon(this.panel.querySelector("[data-iconname]").value), err = this.panel.querySelector(".ferr");

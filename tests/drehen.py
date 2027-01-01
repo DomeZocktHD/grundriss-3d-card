@@ -21,6 +21,7 @@ with sync_playwright() as p:
         pg.mouse.up()
         if shift: pg.keyboard.up("Shift")
         pg.wait_for_timeout(150)
+    E("ED.snapOn=false")  # hier nur das Drehen prüfen
     sofa="ED.floor.furniture.find(f=>f.type==='sofa').id"
     E(f"ED.sel={{type:'furniture',id:{sofa}}};ED.refresh()"); pos=E("[ED.selected.x,ED.selected.y]")
     drag(92,shot="dreh1.png"); assert rot()==90,rot()

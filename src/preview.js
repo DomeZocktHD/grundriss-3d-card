@@ -24,7 +24,7 @@ export function drawItem(canvas, item, view = "iso", on = false) {
   const node = buildFurniture({ ...item, entity: item.entity || "" }, {
     on, preview: true, anim, level: 1, color: new THREE.Color(0xffd27a), heating: true,
     mat: (color) => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }),
-    glow: () => new THREE.Object3D(), glowAt: noop, puff: noop, rain: noop, spray: noop, screen: screenTexture,
+    glow: () => new THREE.Object3D(), glowAt: noop, puff: noop, rain: noop, spray: noop, jet: noop, screen: screenTexture,
   });
   anim.forEach((fn) => fn(0.6));
   drawNode(canvas, node, view);

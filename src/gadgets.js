@@ -1,6 +1,7 @@
 // Geräte- und Zusatzkatalog: Konsolen, Klima, Haushalt, Smart Home, Garten, Deko
 import * as THREE from "three";
 import { domainOf, ACTIVE } from "./model.js";
+import { DECO, buildDeco } from "./deco.js";
 
 // [Name, Breite, Tiefe, Höhe, passende Domänen (oder nichts), { top: steht auf Möbeln, z: feste Höhe, icon }]
 const MEDIA = ["media_player", "switch", "remote", "binary_sensor"], PLUG = ["switch", "sensor", "binary_sensor"], LAMP = ["light", "switch"];
@@ -85,6 +86,7 @@ export const GADGETS = {
   snowman: ["Schneemann", 0.7, 0.7, 1.45, LAMP, { icon: "snowman" }],
   candle: ["Kerzen", 0.24, 0.16, 0.2, LAMP, { top: 1, icon: "candle" }],
   starlight: ["Leuchtstern", 0.45, 0.08, 0.45, LAMP, { z: 0.95, icon: "star" }],
+  ...DECO,
 };
 
 // Auf diesen Möbeln landen Tischgeräte automatisch (Höhe der Stellfläche)
@@ -479,7 +481,7 @@ export function buildGadget(f, h, ctx, t) {
       lit(new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false }), 0xffd35c, 0, h / 2, 0, 0xe3d5ae); if (on) glow(h / 2, 1.0, 0.06);
       break;
     }
-    default: return false;
+    default: return buildDeco(f, h, ctx, { ...t, lit, rod });
   }
   return true;
 }

@@ -10,19 +10,19 @@ with sync_playwright() as p:
     def names():
         pg.locator('.roomlabel[data-room="Wohnzimmer"]').click(); pg.wait_for_timeout(500)
         r=pg.locator('.roomlist .device b').all_inner_texts(); return r
-    a=names(); assert "Luftfeuchte Wohnzimmer" in a and "Lautsprecher" in a and "Sensor Batterie" not in a, a
+    a=names(); assert "Bewegung Wohnzimmer" in a and "Luftfeuchte Wohnzimmer" not in a and "Lautsprecher" in a and "Sensor Batterie" not in a, a
     pg.locator('[data-a="back"]').click(); pg.locator('.rail [data-nav="settings"]').click(); pg.locator('.panel [data-a="edit"]').click(); pg.wait_for_timeout(800)
     E=lambda s:pg.evaluate(s.replace("ED","document.querySelector('grundriss-3d-card').editor"))
     E("ED.sel={type:'rooms',id:'w'};ED.refresh()"); n=pg.locator('.entcount').inner_text(); print(n)
     sw=lambda i:pg.locator(f'[data-ent="{i}"]')
-    sw("sensor.wz_feuchte").click(); sw("media_player.wohnzimmer").click(); sw("sensor.wz_batterie").click()
-    assert E("ED.selected.ents")=={"sensor.wz_feuchte":False,"media_player.wohnzimmer":False,"sensor.wz_batterie":True}
+    sw("sensor.wz_temperatur").click(); sw("media_player.wohnzimmer").click(); sw("sensor.wz_batterie").click()
+    assert E("ED.selected.ents")=={"sensor.wz_temperatur":False,"media_player.wohnzimmer":False,"sensor.wz_batterie":True}
     sw("sensor.wz_batterie").click(); sw("sensor.wz_batterie").click()
     pg.locator('.entsearch').scroll_into_view_if_needed(); pg.screenshot(path=OUT+"ents.png")
     pg.locator('.entsearch').fill("bewegung"); assert pg.locator('[data-ent]').count()==1; pg.locator('[data-entall="off"]').click(); pg.locator('.entsearch').fill("")
     assert sw("light.wohnzimmer").get_attribute("aria-checked")=="true"
     pg.locator('[data-a="save"]').click(); pg.wait_for_timeout(700)
-    c=names(); print(c); assert "Sensor Batterie" in c and not {"Luftfeuchte Wohnzimmer","Lautsprecher","Bewegung Wohnzimmer"}&set(c)
+    c=names(); print(c); assert "Sensor Batterie" in c and not {"Temperatur Wohnzimmer","Lautsprecher","Bewegung Wohnzimmer"}&set(c)
     assert pg.locator('.marker[data-entity="media_player.wohnzimmer"]').count()==1
     assert not msgs,msgs
     print("Raum-Entitäten ok"); b.close()

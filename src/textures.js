@@ -1,11 +1,16 @@
 // Selbst erzeugte Texturen (keine externen Dateien nötig)
 import * as THREE from "three";
 
-export const FLOOR_TYPES = { auto: "Automatisch", parquet: "Parkett", tiles: "Fliesen", carpet: "Teppichboden", stone: "Steinplatten", deck: "Holzdielen", concrete: "Beton", grass: "Rasen", parquet_light: "Parkett hell", parquet_dark: "Parkett dunkel", tiles_dark: "Fliesen dunkel", checker: "Schachbrett-Fliesen" };
+// Beläge nach Gruppen für die Auswahl im Editor
+export const FLOOR_GROUPS = {
+  Innen: { parquet: "Parkett", parquet_light: "Parkett hell", parquet_dark: "Parkett dunkel", tiles: "Fliesen", tiles_dark: "Fliesen dunkel", checker: "Schachbrett-Fliesen", carpet: "Teppichboden" },
+  Außen: { paver: "Pflaster", cobble: "Kopfsteinpflaster", asphalt: "Teer / Asphalt", concrete: "Beton", stone: "Steinplatten", gravel: "Kies / Schotter", grasspaver: "Rasengitter", sand: "Sand", deck: "Holzdielen", grass: "Rasen" },
+};
+export const FLOOR_TYPES = { auto: "Automatisch", ...FLOOR_GROUPS.Innen, ...FLOOR_GROUPS.Außen };
 
 export function floorType(room) {
   if (room.floor && room.floor !== "auto") return room.floor;
-  const byKind = { garden: "grass", terrace: "deck", carport: "stone", garage: "concrete" }[room.kind];
+  const byKind = { garden: "grass", terrace: "deck", carport: "stone", garage: "concrete", driveway: "paver" }[room.kind];
   if (byKind) return byKind;
   if (/bad|wc|küche|kueche|dusche|toilette/i.test(room.name)) return "tiles";
   if (/flur|diele|eingang|keller|hauswirtschaft/i.test(room.name)) return "stone";
@@ -74,8 +79,24 @@ PAINT.checker = (g) => {
   for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? "#2b2d31" : "#e8e8e4"; g.fillRect(x * 128, y * 128, 128, 128); }
 };
 
+PAINT.paver = (g, r) => {
+  // Rechteckpflaster im Läuferverband
+  g.fillStyle = "#6f6a64"; g.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 16; y++) for (let x = -1; x < 8; x++) { const px = x * 64 + (y % 2) * 32, tone = `hsl(${18 + r() * 14},${5 + r() * 7}%,${54 + r() * 13}%)`; for (const dx of x < 0 ? [0, 512] : [0]) { g.fillStyle = tone; g.fillRect(px + dx + 1.5, y * 32 + 1.5, 61, 29); g.fillStyle = "rgba(255,255,255,.13)"; g.fillRect(px + dx + 1.5, y * 32 + 1.5, 61, 2); } }
+  noise(g, r, 5000, 2, 0.14);
+};
+PAINT.cobble = (g, r) => {
+  g.fillStyle = "#4d4a47"; g.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { const s = 512 / 12, px = x * s + s / 2 + (r() - 0.5) * 5, py = y * s + s / 2 + (r() - 0.5) * 5, l = 46 + r() * 20; g.fillStyle = `hsl(${25 + r() * 20},${3 + r() * 6}%,${l}%)`; g.beginPath(); g.roundRect(px - s * 0.44, py - s * 0.42, s * (0.84 + r() * 0.06), s * 0.84, 11); g.fill(); g.fillStyle = "rgba(255,255,255,.14)"; g.beginPath(); g.ellipse(px - 4, py - 6, s * 0.24, s * 0.16, 0, 0, 7); g.fill(); }
+  noise(g, r, 3500, 2, 0.12);
+};
+PAINT.asphalt = (g, r) => { g.fillStyle = "#45474b"; g.fillRect(0, 0, 512, 512); noise(g, r, 34000, 2, 0.2); for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(190,190,190,${0.12 + r() * 0.25})`; g.fillRect(r() * 512, r() * 512, 2, 2); } };
+PAINT.gravel = (g, r) => { g.fillStyle = "#8d877d"; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 5200; i++) { g.fillStyle = `hsl(${28 + r() * 22},${4 + r() * 11}%,${44 + r() * 36}%)`; g.beginPath(); g.ellipse(r() * 512, r() * 512, 3 + r() * 5, 2.5 + r() * 3.5, r() * 3, 0, 7); g.fill(); } };
+PAINT.sand = (g, r) => { g.fillStyle = "#d8c196"; g.fillRect(0, 0, 512, 512); noise(g, r, 26000, 2, 0.13); };
+PAINT.grasspaver = (g, r) => { PAINT.grass(g, r); g.strokeStyle = "#aaa79f"; g.lineWidth = 17; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) g.strokeRect(x * 128, y * 128, 128, 128); g.lineWidth = 12; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.beginPath(); g.moveTo(x * 128 + 64, y * 128); g.lineTo(x * 128 + 128, y * 128 + 64); g.lineTo(x * 128 + 64, y * 128 + 128); g.lineTo(x * 128, y * 128 + 64); g.closePath(); g.stroke(); } };
+
 // Kantenlänge eines Texturbildes in Metern
-export const TILE_M = { parquet: 2, deck: 1.2, tiles: 1.6, stone: 2, carpet: 2, concrete: 3, grass: 2.5, parquet_light: 2, parquet_dark: 2, tiles_dark: 1.6, checker: 1.6 };
+export const TILE_M = { parquet: 2, deck: 1.2, tiles: 1.6, stone: 2, carpet: 2, concrete: 3, grass: 2.5, parquet_light: 2, parquet_dark: 2, tiles_dark: 1.6, checker: 1.6, paver: 1.6, cobble: 1.4, asphalt: 2.5, gravel: 1.5, sand: 2.5, grasspaver: 1.6 };
 
 const painted = new Map(), textures = new Map();
 export function floorCanvas(type, color) {

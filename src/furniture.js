@@ -46,7 +46,10 @@ export const CATEGORIES = {
   Bad: ["bathtub", "shower", "toilet", "sink"],
   "Smart Home und Technik": ["camera", "router", "server", "walltablet", "printer", "printer3d", "battery", "wallbox", "aquarium", "petfeeder", "treadmill", "exbike"],
   "Garten und Garage": ["mower", "grill", "gardentable", "parasol", "lounger", "hottub", "pool", "trampoline", "sprinkler", "solar", "mailbox", "shed", "tree", "bush", "fence", "car", "motorbike", "bicycle"],
-  "Weihnachten und Deko": ["xmastree", "snowman", "starlight", "candle"],
+  "Deko für jeden Tag": ["vase", "picture", "clock", "candle", "lantern", "globe", "fountain", "firebowl", "gnome"],
+  Halloween: ["pumpkin", "pumpkins", "ghost", "skeleton", "tombstone", "spider", "web", "bats", "cauldron", "scarecrow"],
+  "Weihnachten und Winter": ["xmastree", "gifts", "adventwreath", "candlearch", "pyramid", "starlight", "reindeer", "snowman", "nutcracker", "candycane", "doorwreath", "stockings", "icicles"],
+  "Ostern, Party und Feste": ["bunny", "eggnest", "balloons", "garland", "cake", "discoball", "heart"],
 };
 
 // Passende Geräte-Arten je Möbelstück (für die Auswahl im Editor)

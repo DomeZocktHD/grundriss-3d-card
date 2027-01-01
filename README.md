@@ -38,6 +38,7 @@ Tippe auf das Zahnrad links unten und dann auf **Grundriss bearbeiten** (nur als
 3. **Fenster** und **Tür**: auf eine Wand tippen, dann Kontaktsensor und ggf. Rollladen zuordnen.
 4. **Entität**: in der Liste wählen, dann in den Plan tippen. Danach links bei **Darstellung** festlegen, wie sie aussieht. Oder beim Raum einen **HA-Bereich** wählen und **Geräte des Bereichs einfügen**.
 5. **Möbel & Geräte**: Stück wählen, in den Plan tippen. Mit dem Finger oder der Maus verschieben. Am blauen **Drehgriff** drehen (in 15°-Schritten, mit Umschalttaste frei), ebenso mit der Taste R oder den Knöpfen links und in der 3D-Ansicht. Links Größe ändern, **Duplizieren** oder **Löschen** (auch Entf-Taste).
+   Gegenstände rasten beim Ziehen an Wänden ein und ragen nicht hinein. Heizkörper, Klimaanlage, Wandfernseher und andere Wandgeräte drehen sich dabei selbst richtig herum. Abschalten: oben **Einrasten**, oder beim Ziehen die Alt-Taste halten. Steckt noch etwas in einer Wand, erscheint ohne Auswahl links der Knopf **Alle herausrücken**.
 6. Weitere Stockwerke mit **+ Etage** (siehe unten).
 7. **Speichern**. Mit **Export** kannst du zusätzlich eine Sicherung herunterladen.
 
@@ -59,7 +60,7 @@ Alle weiteren Möbel und Geräte stehen im nächsten Abschnitt.
 
 ## Garten, Terrasse, Garage, Carport
 
-Zeichne den Bereich wie einen Raum und wähle links bei **Art** den Typ. Der Garten darf das Haus umschließen.
+Zeichne den Bereich wie einen Raum und wähle links bei **Art** den Typ. Der Garten darf das Haus umschließen. Bei **Einfahrt / Hof** wählst du unter **Boden** den Belag: Pflaster, Kopfsteinpflaster, Teer, Beton, Steinplatten, Kies, Rasengitter oder Sand. Die Beläge gehen auch für alle anderen Bereiche.
 
 - **Garage:** mit dem Werkzeug **Garagentor** auf eine Wand tippen, dann Sensor und/oder Torantrieb zuordnen.
 - **Möbel für draußen:** Auto, Baum, Strauch, Zaun, Pool/Teich, Gartenleuchte. Dazu eine Treppe für drinnen.
@@ -137,7 +138,7 @@ Die Änderungen gelten für alle Geräte und Benutzer. Sobald du Kacheln hier ä
 
 ## Geräte, Konsolen und Darstellung
 
-Unter **Möbel & Geräte** findest du über 100 Modelle mit Vorschaubild und Suche: Wohnen, Fernsehen/Musik/Gaming, Lampen, Klima, Küche und Haushalt, Bad, Smart Home, Garten und Garage, Deko. Bei Technik wählst du links das **verknüpfte Gerät**; passende Entitäten stehen oben.
+Unter **Möbel & Geräte** findest du rund 140 Modelle mit Vorschaubild und Suche: Wohnen, Fernsehen/Musik/Gaming, Lampen, Klima, Küche und Haushalt, Bad, Smart Home, Garten und Garage, Deko für Alltag, Halloween, Weihnachten, Ostern und Partys. Bei Technik wählst du links das **verknüpfte Gerät**; passende Entitäten stehen oben.
 
 - **Darstellung ändern:** Plan-Element antippen, links bei **Darstellung** z. B. Heizkörper, Fußbodenheizung, Klimaanlage oder nur Thermostat wählen. Ohne Auswahl entscheidet die Karte selbst: Kann das Thermostat kühlen, ist es eine Klimaanlage, sonst ein Heizkörper.
 - **Ansichten im Editor:** oben rechts **Draufsicht**, **Beides** oder **3D / Seite**. In der 3D-Ansicht kannst du drehen und Gegenstände verschieben. Die Vorschau links zeigt das gewählte Gerät von vorne, der Seite und oben.
@@ -148,6 +149,10 @@ Unter **Möbel & Geräte** findest du über 100 Modelle mit Vorschaubild und Suc
 ## Temperatur und Luftfeuchtigkeit
 
 Im Editor einen Raum, den Garten, die Garage usw. antippen und links **Temperatursensor** und **Luftfeuchtigkeitssensor** wählen. Die Werte stehen mit farbigem Symbol auf dem Raumschild und als Ring-Anzeige oben auf der Raumseite. Drinnen heißt bei der Temperatur blau kalt, türkis kühl, grün angenehm (19 bis 24,5 °C), orange warm und rot heiß. Bei der Feuchtigkeit ist 40 bis 60 % ideal. Bei **Automatisch** nimmt die Karte die Sensoren, die in Home Assistant für den Bereich eingestellt sind, oder im Raum platzierte Geräte. Für draußen kannst du auch deine Wetter-Entität nehmen.
+
+## Raumseite anpassen
+
+Raum öffnen und oben rechts **Anpassen** antippen (nur Administratoren). Dann tippst du Karten und die Ringe für Temperatur und Luftfeuchtigkeit an, um sie ein- oder auszublenden, und gehst auf **Fertig**. Das gilt für alle Geräte und auch für Garten, Garage usw. Sensoren, deren Wert oben schon als Ring steht, sind unten zunächst ausgeblendet.
 
 ## Symbole ändern
 

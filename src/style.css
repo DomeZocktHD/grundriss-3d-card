@@ -269,3 +269,13 @@ button.eicon:hover{outline:2px solid var(--primary-color)}
 .clist{max-height:270px;overflow:auto;margin-top:6px;display:flex;flex-direction:column;gap:2px;position:relative}.clist h6{margin:9px 6px 3px;font-size:11px;color:var(--secondary-text-color)}.clist p{margin:8px;font-size:13px;color:var(--secondary-text-color)}
 .clist button{text-align:left;background:none;padding:7px 9px;border-radius:9px;flex:none;min-height:0}.clist button:hover,.clist button:focus-visible{background:var(--secondary-background-color)}.clist button.active{background:var(--primary-color)}
 .clist b{display:block;font-size:13px;font-weight:600;overflow-wrap:anywhere}.clist small{display:block;font-size:11px;opacity:.65;overflow-wrap:anywhere}
+.stuck{display:flex;flex-direction:column;gap:8px;background:color-mix(in srgb,#f08a16 14%,transparent);border-radius:12px;padding:12px;font-size:13px}
+.roombar .actions{display:flex;gap:8px;flex-wrap:wrap}
+.vis{position:relative}.vis .device{pointer-events:none}.vis .eye{position:absolute;inset:0;width:100%;height:100%;display:flex;align-items:flex-end;justify-content:flex-end;gap:6px;padding:10px 12px;border-radius:12px;background:none;border:2px solid var(--primary-color);color:var(--primary-color);font-size:12px;font-weight:600}
+.vis .eye ha-icon,.vis .eye span{background:var(--card-background-color);border-radius:8px;padding:3px 6px}
+.vis.hid .device{opacity:.35}.vis.hid .eye{border:2px dashed var(--divider-color);color:var(--secondary-text-color)}
+.gauge .eye{width:36px;height:36px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;margin-right:-8px;color:var(--primary-color)}.gauge.hid>*:not(.eye){opacity:.35}.gauge.hid .eye{color:var(--secondary-text-color)}
+.edithint{grid-column:1/-1;margin:6px 0 0;font-size:13px;color:var(--secondary-text-color)}
+.roombar button.primary{background:var(--primary-color);color:#fff}
+.vis .device{padding-bottom:40px}.vis .device>*:not(.head),.vis .more{display:none}
+.vis .eye{align-items:center;padding:0 12px 8px;align-items:flex-end;gap:2px}.vis .eye ha-icon{--mdc-icon-size:18px;padding:0 4px}.vis .eye span{padding:0}

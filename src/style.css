@@ -262,3 +262,10 @@ button.eicon:hover{outline:2px solid var(--primary-color)}
 .iconrows ha-icon,.iconnow ha-icon{flex:none}
 .iconnow{display:flex;align-items:center;gap:14px;background:var(--secondary-background-color);border-radius:14px;padding:12px}.iconnow ha-icon{--mdc-icon-size:34px;color:var(--primary-color)}.iconnow small{display:block;color:var(--secondary-text-color)}
 .icongroup h4{margin:12px 0 6px}.icons button ha-icon{vertical-align:middle;--mdc-icon-size:24px}
+.combo{margin-top:-6px}.combo .cbtn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:10px;padding:10px 12px;font-size:14px}
+.cbtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cbtn i{flex:none;width:8px;height:8px;border:solid var(--secondary-text-color);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .15s}.combo.open .cbtn i{transform:translateY(2px) rotate(225deg)}
+.cbox{margin-top:6px;border:1px solid var(--divider-color);border-radius:14px;padding:8px;background:var(--card-background-color);box-shadow:0 8px 26px #0000001f}
+.cbox input[type=search]{width:100%;box-sizing:border-box;background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:10px;padding:10px 12px;font-size:16px}
+.clist{max-height:270px;overflow:auto;margin-top:6px;display:flex;flex-direction:column;gap:2px;position:relative}.clist h6{margin:9px 6px 3px;font-size:11px;color:var(--secondary-text-color)}.clist p{margin:8px;font-size:13px;color:var(--secondary-text-color)}
+.clist button{text-align:left;background:none;padding:7px 9px;border-radius:9px;flex:none;min-height:0}.clist button:hover,.clist button:focus-visible{background:var(--secondary-background-color)}.clist button.active{background:var(--primary-color)}
+.clist b{display:block;font-size:13px;font-weight:600;overflow-wrap:anywhere}.clist small{display:block;font-size:11px;opacity:.65;overflow-wrap:anywhere}

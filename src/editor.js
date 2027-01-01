@@ -2,6 +2,7 @@
 import { canMeasure, measure, measureSource, areaEntities, entityShown, placedEntities, iconFor, KINDS, kindOf, hasWalls, roomAt, areaOf, normalize, uid, esc, emptyPlan, DOMAINS, domainOf, defaultHeight, pointInPoly, centroid, projectOnSegment, wallsOf } from "./model.js";
 
 import { FLOOR_TYPES, floorType, floorCanvas, TILE_M } from "./textures.js";
+import { searchable } from "./combo.js";
 import { isDoorLock } from "./lock.js";
 import { fillDirections, inward, STYLES, styleKey, styleOf, sidesOf } from "./doors.js";
 import { View3D } from "./view3d.js";
@@ -634,6 +635,16 @@ export class Editor {
   // --- Oberfläche ---
   name(id) { return this.hass.states[id]?.attributes.friendly_name || id; }
 
+  // Kontaktsensoren: Tür- und Fensterkontakte zuerst, zu Fenstern die Fensterkontakte
+  contactOptions(filter, o) {
+    const wanted = o.type === "window" ? ["window", "opening", "door"] : o.type === "garage" ? ["garage_door", "garage", "opening", "door"] : ["door", "opening", "window", "garage_door"];
+    const rank = (id) => { const i = wanted.indexOf(this.hass.states[id]?.attributes.device_class); return i < 0 ? 99 : i; };
+    const ids = Object.keys(this.hass.states).filter(filter).sort((a, b) => rank(a) - rank(b) || this.name(a).localeCompare(this.name(b)));
+    const opt = (id) => `<option value="${esc(id)}" ${id === o.entity ? "selected" : ""}>${esc(this.name(id))} (${esc(id)})</option>`;
+    const first = ids.filter((id) => rank(id) < 99), rest = ids.filter((id) => rank(id) === 99);
+    return `<option value="">– keiner –</option>${o.entity && !ids.includes(o.entity) ? opt(o.entity) : ""}${first.length ? `<optgroup label="Tür- und Fensterkontakte">${first.map(opt).join("")}</optgroup>` : ""}${rest.length ? `<optgroup label="Andere Sensoren">${rest.map(opt).join("")}</optgroup>` : ""}`;
+  }
+
   // Auswahl mit passenden Entitäten zuerst
   grouped(fits, other, value) {
     const list = (domains) => Object.keys(this.hass.states).filter((id) => domains.includes(domainOf(id))).sort((a, b) => domains.indexOf(domainOf(a)) - domains.indexOf(domainOf(b)) || this.name(a).localeCompare(this.name(b)));
@@ -727,7 +738,7 @@ const fits = linksOf(o.type) || ["light", "switch"];
         + (st?.glazed || st?.fixed ? "" : colors(o.type === "garage" ? "Torfarbe" : "Türfarbe", "color", o.color, DOOR_COLORS, st?.color || "#9ca3af"))
         + colors(st?.glazed ? "Rahmenfarbe" : "Zargenfarbe", "frame", o.frame, DOOR_COLORS, st?.frame || "#cbbba5")
         + (st ? `<button data-a="openall">Farben für alle dieser Art</button>` : "")
-        + (key === "passage" ? "" : field("Kontaktsensor", `<select data-k="entity">${this.options(sensors, o.entity)}</select>`))
+        + (key === "passage" ? "" : field("Kontaktsensor", `<select data-k="entity">${this.contactOptions(sensors, o)}</select>`))
         + field(o.type === "garage" ? "Torantrieb" : "Rollladen", `<select data-k="cover">${this.options((id) => domainOf(id) === "cover", o.cover)}</select>`)
         + (o.type === "door" && key !== "passage" ? field("Smartlock / Türschloss", `<select data-k="lock">${this.options((id) => isDoorLock(id, this.hass, this.plan), o.lock)}</select>`) : "")
         + field("Breite (m)", num("width", o.width))
@@ -746,6 +757,7 @@ const fits = linksOf(o.type) || ["light", "switch"];
     const search = box.querySelector(".entsearch");
     if (search) { search.addEventListener("input", () => { this.entFilter = search.value; this.renderEntities(); }); this.renderEntities(); }
     this.drawPreview();
+    box.querySelectorAll('select[data-k="entity"],select[data-k="cover"],select[data-k="lock"],select[data-k="temp"],select[data-k="hum"],select[data-k="area"]').forEach(searchable);
     if (box.querySelector("img[data-thumb]")) this.loadThumbs();
     box.querySelectorAll("[data-k]").forEach((i) => i.addEventListener("change", () => this.setProp(i.dataset.k, i.type === "checkbox" ? i.checked : i.value)));
   }

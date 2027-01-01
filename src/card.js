@@ -1,3 +1,4 @@
+import { searchable } from "./combo.js";
 // Custom Card: grundriss-3d-card
 import { View3D } from "./view3d.js";
 import { airGauges } from "./air.js";
@@ -432,6 +433,7 @@ class Grundriss3DCard extends HTMLElement {
     this.root.querySelectorAll(".rail [data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === (t.nav || t.back?.nav || "home")));
     const scroll = this.panel.scrollTop;
     this.panel.innerHTML = `<div class="head title"><h3>${esc(title)}</h3>${t.picker && t.back ? `<button data-a="iconback" aria-label="Zurück">${mdi("arrow-left")}</button>` : ""}<button data-a="close" aria-label="Schließen">✕</button></div>${body}`;
+    this.panel.querySelectorAll('select[data-f="what"]').forEach(searchable);
     this.panel.scrollTop = scroll;
   }
 

@@ -26,7 +26,7 @@ with sync_playwright() as p:
     print("Szene stellt her:",'"state":"on"' in st('light.wohnzimmer') and '"state":"on"' in before)
     # Umschalt-Kachel + Aendern
     pg.locator('.rail [data-nav="settings"]').click(); L('[data-sub="tiles"]').click(); L('[data-tile="new"]').click()
-    L('[data-f="name"]').fill('Kaffee'); L('[data-f="what"]').select_option('entity:switch.kaffee'); print("Liste weg:",L('.snap').is_hidden()); L('[data-tile="save"]').click()
+    L('[data-f="name"]').fill('Kaffee'); L('.cbtn').click(); L('.cbox input').fill('kaffeemasch'); pg.keyboard.press('Enter'); print("Liste weg:",L('.snap').is_hidden()); L('[data-tile="save"]').click()
     pg.evaluate("1"); L('[data-tile="edit"]').last.click(); print("vorbelegt",L('[data-f="what"]').input_value()); L('[data-sub="tiles"]').click()
     L('[data-sub=""]').click(); L('[data-sub="show"]').click(); pg.screenshot(path=OUT+"k3.png")
     checks={"title":".greet-title","date":".greet-sub","presence":".presence","event":".tile-event","safe":".tile-safe","clock":".time","weather":".weather","forecast":".day","pills":".roomlabel","quick":".quick","nav_media":'.rail [data-nav="media"]'}

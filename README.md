@@ -159,6 +159,7 @@ Im Editor eine Tür oder ein Fenster antippen:
 
 - **Türart:** Raumtür, Glastür, Doppeltür, Schiebetür, offener Durchgang, Haustür (auch mit Seitenteil), Terrassen-/Balkontür (ein- und zweiflügelig oder zum Schieben). Fenster gibt es ein- und zweiflügelig, zum Schieben oder fest verglast.
 - **Farben:** Tür, Zarge und Rahmen. **Farben für alle dieser Art** überträgt sie auf die ganze Etage.
+- **Kontaktsensor, Rollladen, Türschloss:** Liste öffnen und lostippen, die Suche findet Name und Entität. Tür- und Fensterkontakte stehen oben.
 - **Öffnungsrichtung:** Im Plan zeigt ein Bogen, wohin sich Tür oder Fenster öffnet. Ändern kannst du sie links über die kleinen Zeichnungen oder direkt im Plan: **⇅** wechselt die Raumseite, **⇄** den Anschlag.
 
 Solange du keine Türart wählst, entscheidet die Karte nach der Lage: zwischen zwei Zimmern eine Raumtür, zur Terrasse eine Terrassentür, sonst nach draußen eine Haustür.

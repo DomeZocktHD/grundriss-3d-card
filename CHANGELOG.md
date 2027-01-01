@@ -3,6 +3,7 @@
 ## 1.3.0
 
 - Symbole von Lampen, Sensoren und allen anderen Entitäten lassen sich direkt im Dashboard ändern, mit Suche auf Deutsch
+- Alle langen Auswahllisten haben ein Suchfeld: Kontaktsensor, Rollladen, Türschloss, verknüpftes Gerät, Temperatur- und Feuchtigkeitssensor, HA-Bereich und Kacheln. Tür- und Fensterkontakte stehen oben
 - Gerätekarten zeigen jetzt ihr Symbol
 
 ## 1.2.0

@@ -1,0 +1,27 @@
+# Neue Version in package.json auf main => baut und veröffentlicht ein Release.
+# Home Assistant zeigt es danach als Update an.
+name: Release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build
+      - name: Prüfen, ob dist/ zum Quellcode passt
+        run: git diff --exit-code --stat dist/
+      - name: Release anlegen, falls die Version neu ist
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(node -p "JSON.parse(require('fs').readFileSync('package.json')).version")
+          if gh release view "v$V" >/dev/null 2>&1; then echo "v$V gibt es schon"; exit 0; fi
+          awk -v v="$V" '$0 ~ "^## " {on = ($2 == v); next} on' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "Kein Eintrag für $V in CHANGELOG.md"; exit 1; }
+          gh release create "v$V" dist/grundriss-3d-card.js --title "v$V" --notes-file notes.md --target "$GITHUB_SHA"

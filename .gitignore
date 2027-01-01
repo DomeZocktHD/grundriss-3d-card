@@ -1,0 +1,4 @@
+node_modules/
+demo/demo.html
+demo/icons.json
+__pycache__/

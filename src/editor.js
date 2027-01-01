@@ -1,5 +1,5 @@
 // 2D-Grundriss-Editor
-import { KINDS, kindOf, hasWalls, roomAt, areaOf, normalize, uid, esc, emptyPlan, DOMAINS, domainOf, defaultHeight, pointInPoly, centroid, projectOnSegment, wallsOf } from "./model.js";
+import { canMeasure, measure, measureSource, areaEntities, entityShown, placedEntities, iconFor, KINDS, kindOf, hasWalls, roomAt, areaOf, normalize, uid, esc, emptyPlan, DOMAINS, domainOf, defaultHeight, pointInPoly, centroid, projectOnSegment, wallsOf } from "./model.js";
 
 import { FLOOR_TYPES, floorType, floorCanvas, TILE_M } from "./textures.js";
 import { isDoorLock } from "./lock.js";
@@ -56,7 +56,9 @@ export class Editor {
     this.el.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
-      if (b.dataset.mode) this.setMode(b.dataset.mode);
+      if (b.dataset.ent) this.toggleEntity(b.dataset.ent);
+      else if (b.dataset.entall) this.toggleAll(b.dataset.entall === "on");
+      else if (b.dataset.mode) this.setMode(b.dataset.mode);
       else if (b.dataset.angle) { this.angle = b.dataset.angle; this.drawPreview(); }
       else if (b.dataset.tool) { this.tool = b.dataset.tool; this.draft = null; this.sel = null; this.refresh(); }
       else if (b.dataset.floor) { this.fi = +b.dataset.floor; this.sel = null; this.draft = null; this.refresh(); }
@@ -493,13 +495,73 @@ export class Editor {
     this.refresh();
   }
 
+  // --- Entitäten eines Raums ein-/ausblenden ---
+  roomEntities(room) {
+    const placed = new Set(placedEntities(this.floor, room));
+    const ids = [...new Set([...placed, ...areaEntities(room, this.hass)])].filter((id) => this.hass.states[id]);
+    return ids.map((id) => ({ id, placed: placed.has(id), on: placed.has(id) ? room.ents?.[id] !== false : entityShown(id, room, this.hass) }));
+  }
+  setEntity(room, item, on) {
+    // Nur Abweichungen vom Standard speichern
+    const ents = { ...room.ents };
+    delete ents[item.id];
+    const standard = item.placed || entityShown(item.id, { ...room, ents: null }, this.hass);
+    if (on !== standard) ents[item.id] = on;
+    if (Object.keys(ents).length) room.ents = ents; else delete room.ents;
+  }
+  toggleEntity(id) {
+    const room = this.selected, item = this.roomEntities(room).find((i) => i.id === id);
+    if (!item) return;
+    this.snapshot();
+    this.setEntity(room, item, !item.on);
+    this.renderEntities();
+  }
+  // Gilt für die gerade gefilterten Einträge
+  toggleAll(on) {
+    const room = this.selected;
+    this.snapshot();
+    for (const item of this.filteredEntities(room)) this.setEntity(room, item, on);
+    this.renderEntities();
+  }
+  filteredEntities(room) {
+    const q = (this.entFilter || "").toLowerCase();
+    return this.roomEntities(room).filter((i) => `${this.name(i.id)} ${i.id}`.toLowerCase().includes(q));
+  }
+  renderEntities() {
+    const box = this.el.querySelector(".entlist"), room = this.selected;
+    if (!box) return;
+    const all = this.roomEntities(room), list = this.filteredEntities(room), top = box.scrollTop;
+    this.el.querySelector(".entcount").textContent = `${all.filter((i) => i.on).length} von ${all.length} sichtbar`;
+    const groups = [["Licht", ["light"]], ["Schalter und Geräte", ["switch", "input_boolean", "fan", "humidifier", "vacuum", "lawn_mower", "siren", "valve", "button"]], ["Türschloss", ["lock"]], ["Klima", ["climate", "water_heater"]], ["Medien", ["media_player", "remote"]], ["Rollläden", ["cover"]], ["Sensoren", ["sensor", "binary_sensor", "camera"]]];
+    const known = groups.flatMap((g) => g[1]);
+    groups.push(["Weitere", [...new Set(list.map((i) => domainOf(i.id)))].filter((d) => !known.includes(d))]);
+    box.innerHTML = groups.map(([title, domains]) => {
+      const own = list.filter((i) => domains.includes(domainOf(i.id))).sort((a, b) => this.name(a.id).localeCompare(this.name(b.id)));
+      return own.length ? `<h5>${title}</h5>${own.map((i) => { const s = this.hass.states[i.id], name = esc(this.name(i.id)); return `<div class="srow ${i.on ? "" : "dim"}" title="${esc(i.id)}"><ha-icon icon="${esc(iconFor(i.id, s))}"></ha-icon><span>${name}<small>${esc(s.state)} ${esc(s.attributes.unit_of_measurement || "")}</small></span><button class="sw ${i.on ? "on" : ""}" role="switch" aria-checked="${i.on}" aria-label="${name}" data-ent="${esc(i.id)}"><i></i></button></div>`; }).join("")}` : "";
+    }).join("") || "<p>Nichts gefunden.</p>";
+    box.scrollTop = top;
+  }
+
+  measureSelect(room, kind) {
+    const unit = kind === "temp" ? "°" : " %", value = room[kind] || "";
+    const show = (id) => { const v = measure(id, this.hass, kind); return v == null ? "kein Wert" : `${v.toLocaleString("de-DE", { maximumFractionDigits: 1 })}${unit}`; };
+    const auto = measureSource(this.floor, room, this.hass, kind, true);
+    const ids = Object.keys(this.hass.states).filter((id) => canMeasure(id, this.hass, kind));
+    if (value && value !== "none" && !ids.includes(value)) ids.unshift(value);
+    // Sensoren aus dem Bereich des Raums zuerst
+    const area = new Set(areaEntities(room, this.hass));
+    ids.sort((a, b) => area.has(b) - area.has(a) || this.name(a).localeCompare(this.name(b)));
+    const opt = (v, label) => `<option value="${esc(v)}" ${v === value ? "selected" : ""}>${esc(label)}</option>`;
+    return `<select data-k="${kind}">${opt("", `Automatisch (${auto ? `${this.name(auto)}, ${show(auto)}` : "nichts gefunden"})`)}${opt("none", "Nicht anzeigen")}${ids.map((id) => opt(id, `${this.name(id)} – ${show(id)}`)).join("")}</select>`;
+  }
+
   // Alle Geräte eines HA-Bereichs in den Raum setzen
   autoPlace() {
     const room = this.selected;
     if (!room?.area) return alert("Bitte zuerst einen Home-Assistant-Bereich für den Raum wählen.");
     const { entities = {}, devices = {}, states } = this.hass;
     const placed = new Set(this.plan.floors.flatMap((f) => f.devices.map((d) => d.entity)));
-    const found = Object.values(entities).filter((e) => (e.area_id || devices[e.device_id]?.area_id) === room.area && !e.hidden && !e.entity_category && states[e.entity_id] && !placed.has(e.entity_id) && ["light", "climate", "media_player", "fan", "switch", "lock", "vacuum"].includes(domainOf(e.entity_id)));
+    const found = Object.values(entities).filter((e) => (e.area_id || devices[e.device_id]?.area_id) === room.area && !e.hidden && !e.entity_category && states[e.entity_id] && !placed.has(e.entity_id) && room.ents?.[e.entity_id] !== false && ["light", "climate", "media_player", "fan", "switch", "lock", "vacuum"].includes(domainOf(e.entity_id)));
     if (!found.length) return alert("Keine neuen Geräte in diesem Bereich gefunden.");
     this.snapshot();
     const [cx, cy] = centroid(room.points), n = found.length;
@@ -581,7 +643,9 @@ export class Editor {
         + `<button data-a="styleall">Boden und Wände für alle Zimmer</button>`
         + field("Art", `<select data-k="kind">${Object.entries(KINDS).map(([k, n]) => `<option value="${k}" ${k === kindOf(o) ? "selected" : ""}>${n}</option>`).join("")}</select>`)
         + (isRect ? field("Breite (m)", num("w", Math.max(...xs) - Math.min(...xs))) + field("Tiefe (m)", num("d", Math.max(...ys) - Math.min(...ys))) : "<p>Ecken direkt im Plan ziehen.</p>")
+        + field("Temperatursensor", this.measureSelect(o, "temp")) + field("Luftfeuchtigkeitssensor", this.measureSelect(o, "hum"))
         + (areas.length ? field("HA-Bereich", `<select data-k="area"><option value="">– keiner –</option>${areas.map((a) => `<option value="${esc(a.area_id)}" ${a.area_id === o.area ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select>`) + `<button data-a="auto">Geräte des Bereichs einfügen</button>` : "")
+        + (this.roomEntities(o).length ? `<div class="ents"><h4>Entitäten auf der Raumseite</h4><small class="entcount"></small><input type="search" class="entsearch" placeholder="Suchen…" value="${esc(this.entFilter || "")}"><div class="row"><button data-entall="on">Alle an</button><button data-entall="off">Alle aus</button></div><div class="entlist"></div></div>` : "")
         + `<button data-a="delete" class="danger">Raum löschen</button>`;
     } else if (this.sel.type === "furniture") {
       const [title, , , , linkable] = FURNITURE[o.type];
@@ -617,6 +681,8 @@ const fits = linksOf(o.type) || ["light", "switch"];
         + (["switch", "input_boolean"].includes(domainOf(o.entity)) ? `<label class="check"><input type="checkbox" data-k="lamp" ${o.lamp ? "checked" : ""}> Ist eine Lampe (beleuchtet den Raum)</label>` : "")
         + `<button data-a="delete" class="danger">Gerät entfernen</button>`;
     }
+    const search = box.querySelector(".entsearch");
+    if (search) { search.addEventListener("input", () => { this.entFilter = search.value; this.renderEntities(); }); this.renderEntities(); }
     this.drawPreview();
     box.querySelectorAll("[data-k]").forEach((i) => i.addEventListener("change", () => this.setProp(i.dataset.k, i.type === "checkbox" ? i.checked : i.value)));
   }

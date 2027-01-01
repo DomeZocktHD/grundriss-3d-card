@@ -76,7 +76,7 @@ Zeichne den Bereich wie einen Raum und wähle links bei **Art** den Typ. Der Gar
 
 - Der **Boden** wird nach dem Raumnamen gewählt (Bad/Küche: Fliesen, Flur: Stein, sonst Parkett). Beim Raum kannst du ihn unter **Boden** selbst festlegen.
 - Ein eingeschalteter **Fernseher** zeigt ein Bild. Liefert der verknüpfte Media-Player ein Titelbild (Cover), wird dieses angezeigt. Dafür den Fernseher im Editor mit dem Media-Player verknüpfen.
-- Auf der Raumseite erscheinen alle Entitäten, die du dort platziert hast. Ist dem Raum ein **HA-Bereich** zugewiesen, kommen dessen Entitäten automatisch dazu.
+- Auf der Raumseite erscheinen alle Entitäten, die du dort platziert hast. Ist dem Raum ein **HA-Bereich** zugewiesen, kommen dessen Entitäten automatisch dazu. Im Editor kannst du beim Raum jede davon ein- und ausblenden. Diagnose-Entitäten sind zunächst aus. Im 3D-Plan platzierte Geräte bleiben dort sichtbar.
 
 ## Wandfarben und Böden ändern
 
@@ -144,6 +144,10 @@ Unter **Möbel & Geräte** findest du über 100 Modelle mit Vorschaubild und Suc
 - **Auf Möbeln:** Konsole, Kaffeemaschine und andere Tischgeräte stellen sich automatisch auf Tisch, Board oder Küchenzeile darunter. Mit **Höhe über dem Boden** kannst du das überschreiben.
 - **Waschmaschine, Trockner und Co.:** gehen auch mit Messsteckdose. Ab 5 Watt gilt das Gerät als eingeschaltet.
 - **Saug- und Mähroboter:** fahren im Plan herum, solange sie arbeiten. Der Weg ist nachgestellt und nicht die echte Position.
+
+## Temperatur und Luftfeuchtigkeit
+
+Im Editor einen Raum, den Garten, die Garage usw. antippen und links **Temperatursensor** und **Luftfeuchtigkeitssensor** wählen. Die Werte stehen auf dem Raumschild und oben auf der Raumseite. Bei **Automatisch** nimmt die Karte die Sensoren, die in Home Assistant für den Bereich eingestellt sind, oder im Raum platzierte Geräte. Für draußen kannst du auch deine Wetter-Entität nehmen.
 
 ## Smartlock
 

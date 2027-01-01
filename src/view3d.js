@@ -1,7 +1,7 @@
 // 3D-Ansicht (Three.js) mit HTML-Markern
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { LAMP_TYPES, kindOf, hasWalls, roomAt, lampsOf, daylight, windowLight, esc, domainOf, iconFor, isOpen, isTilted, lightColor, brightness, pointInPoly, centroid, wallsOf, projectOnSegment, ACTIVE } from "./model.js";
+import { roomClimate, LAMP_TYPES, kindOf, hasWalls, roomAt, lampsOf, daylight, windowLight, esc, domainOf, iconFor, isOpen, isTilted, lightColor, brightness, pointInPoly, centroid, wallsOf, projectOnSegment, ACTIVE } from "./model.js";
 
 import { lockClass, LOCK_STATES } from "./lock.js";
 import { AC_TYPES, climateAction, itemOn, MUSIC_TYPES, PASSABLE } from "./gadgets.js";
@@ -168,6 +168,7 @@ export class View3D {
   }
 
   build(plan, floorIndex, hass, dark) {
+    this.hass = hass;
     this.clear();
     const floors = floorIndex < 0 ? plan.floors : [plan.floors[floorIndex]];
     this.day = daylight(hass.states, this.mode);
@@ -260,16 +261,12 @@ export class View3D {
     let [cx, cz] = centroid(room.points);
     // Beschriftung eines umschließenden Gartens nicht mitten ins Haus setzen
     if (roomAt(floor, [cx, cz]) !== room) [cx, cz] = [room.points[0][0] + 0.8, room.points[0][1] + 0.6];
-    const temps = [...floor.devices, ...floor.furniture.filter((m) => m.entity)].filter((d) => roomAt(floor, [d.x, d.y]) === room).map((d) => {
-      const s = st(d.entity);
-      if (domainOf(d.entity) === "climate") return s?.attributes.current_temperature;
-      return s?.attributes.device_class === "temperature" ? Number(s.state) : undefined;
-    }).filter((t) => t != null && !Number.isNaN(t));
+    const air = roomClimate(floor, room, this.hass);
     if (this.detail) return;
     // Schild je Raum: Name, Temperatur, Lichtstatus
     const lamps = [...floor.devices.filter((d) => domainOf(d.entity) === "light" || d.lamp), ...floor.furniture.filter((m) => LAMP_TYPES[m.type] && m.entity)].filter((d) => roomAt(floor, [d.x, d.y]) === room);
     const on = lamps.filter((d) => st(d.entity)?.state === "on").length;
-    const info = [temps.length ? `${Math.round(temps[0])}°` : "", !lamps.length ? "" : !on ? "Licht aus" : lamps.length === 1 ? "Licht an" : `${on} von ${lamps.length} an`].filter(Boolean).join(" · ");
+    const info = [air.temp != null ? `${Math.round(air.temp)}°` : "", air.hum != null ? `${Math.round(air.hum)} %` : "", !lamps.length ? "" : !on ? "Licht aus" : lamps.length === 1 ? "Licht an" : `${on} von ${lamps.length} an`].filter(Boolean).join(" · ");
     const pill = this.addLabel(`${lamps.length ? `<i class="${on ? "on" : ""}"><ha-icon icon="mdi:lightbulb${on ? "" : "-outline"}"></ha-icon></i>` : ""}<span><b>${esc(room.name)}</b>${info ? `<small>${info}</small>` : ""}</span>`, "roomlabel", new THREE.Vector3(cx + this.off, 0.8, cz), () => this.h.room(mesh.userData.room));
     this.markers[this.markers.length - 1].pill = true;
     const mine = [...floor.devices, ...floor.furniture.filter((m) => m.entity && (MUSIC_TYPES.includes(m.type) || domainOf(m.entity) === "climate"))].filter((d) => roomAt(floor, [d.x, d.y]) === room).map((d) => st(d.entity) && { ...st(d.entity), action: climateAction(st(d.entity), d.type || autoLook(d.entity, st(d.entity))) });

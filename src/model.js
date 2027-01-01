@@ -161,3 +161,53 @@ export function windowLight(floor, room, states) {
   }
   return best;
 }
+
+// --- Entitäten eines Raums ---
+// room.ents speichert nur Abweichungen vom Standard: { "sensor.x": false, ... }
+// Standard: sichtbar, außer in HA versteckte sowie Diagnose- und Konfigurations-Entitäten
+export function areaEntities(room, hass) {
+  if (!room?.area) return [];
+  const { entities = {}, devices = {}, states } = hass;
+  return Object.values(entities).filter((e) => (e.area_id || devices[e.device_id]?.area_id) === room.area && states[e.entity_id]).map((e) => e.entity_id);
+}
+export function entityShown(id, room, hass) {
+  if (room.ents && id in room.ents) return room.ents[id];
+  const e = hass.entities?.[id];
+  return !e?.hidden && !e?.entity_category;
+}
+// Im Raum platzierte Entitäten (Geräte, Möbel, Fenster und Türen)
+export function placedEntities(floor, room) {
+  const mine = (p) => roomAt(floor, [p.x, p.y]) === room, pts = room.points;
+  const onEdge = (o) => pts.some((v, i) => projectOnSegment([o.x, o.y], v, pts[(i + 1) % pts.length]).dist < 0.15);
+  return [...floor.devices.filter(mine).map((d) => d.entity), ...floor.furniture.filter(mine).map((m) => m.entity), ...floor.openings.filter(onEdge).flatMap((o) => [o.entity, o.cover, o.lock])].filter(Boolean);
+}
+
+// --- Temperatur und Luftfeuchtigkeit eines Bereichs ---
+// room.temp / room.hum: Entität, "none" (nicht anzeigen) oder leer (automatisch)
+export function measure(id, hass, kind) {
+  const s = id && hass.states[id];
+  if (!s || ["unavailable", "unknown"].includes(s.state)) return null;
+  const a = s.attributes, d = domainOf(id);
+  const v = d === "weather" ? a[kind === "temp" ? "temperature" : "humidity"] : ["climate", "water_heater", "humidifier"].includes(d) ? a[kind === "temp" ? "current_temperature" : "current_humidity"] : s.state;
+  const n = v == null || v === "" ? NaN : Number(v);
+  return Number.isNaN(n) ? null : n;
+}
+// Kommt die Entität als Quelle in Frage?
+export function canMeasure(id, hass, kind) {
+  const a = hass.states[id]?.attributes || {}, d = domainOf(id);
+  if (d === "sensor") return a.device_class ? a.device_class === (kind === "temp" ? "temperature" : "humidity") : kind === "temp" && ["°C", "°F"].includes(a.unit_of_measurement);
+  if (d === "weather") return true;
+  return d === "climate" && a[kind === "temp" ? "current_temperature" : "current_humidity"] != null;
+}
+export function measureSource(floor, room, hass, kind, auto = false) {
+  const chosen = auto ? "" : room[kind];
+  if (chosen === "none") return null;
+  if (chosen) return chosen;
+  // Automatik: Vorgabe des HA-Bereichs, dann im Raum platzierte Geräte
+  const area = hass.areas?.[room.area]?.[kind === "temp" ? "temperature_entity_id" : "humidity_entity_id"];
+  return [area, ...placedEntities(floor, room).filter((id) => domainOf(id) !== "weather" && canMeasure(id, hass, kind))].find((id) => measure(id, hass, kind) != null) || null;
+}
+export function roomClimate(floor, room, hass) {
+  const t = measureSource(floor, room, hass, "temp"), h = measureSource(floor, room, hass, "hum");
+  return { temp: measure(t, hass, "temp"), hum: measure(h, hass, "hum"), ids: [t, h].filter(Boolean) };
+}

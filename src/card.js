@@ -1,7 +1,7 @@
 // Custom Card: grundriss-3d-card
 import { View3D } from "./view3d.js";
 import { Editor } from "./editor.js";
-import { normalize, KINDS, kindOf, lampsOf, roomAt, emptyPlan, esc, domainOf, isOpen, ACTIVE, pointInPoly, projectOnSegment } from "./model.js";
+import { roomClimate, areaEntities, entityShown, placedEntities, normalize, KINDS, kindOf, lampsOf, roomAt, emptyPlan, esc, domainOf, isOpen, ACTIVE, pointInPoly, projectOnSegment } from "./model.js";
 import { Dashboard, mdi, time, dayLabel } from "./dashboard.js";
 import { ELEMENTS, NAV, showPage, tilesPage, tileForm, readForm, tileName } from "./customize.js";
 import { isDoorLock, lockView, updateLock, lockInfo, lockClass } from "./lock.js";
@@ -45,7 +45,7 @@ class Grundriss3DCard extends HTMLElement {
           <header class="greeting"><h1 class="greet-title"></h1><div class="greet-sub"></div><div class="presence"></div></header>
           <div class="tiles"><button class="tile tile-event" data-nav="calendar" hidden></button><button class="tile tile-safe" data-nav="security"></button></div>
           <aside class="clockbox"><div class="time"></div><div class="weather"></div></aside>
-          <div class="roombar" hidden><button data-a="back">${mdi("arrow-left")} Übersicht</button><h2></h2><span class="actions"></span></div>
+          <div class="roombar" hidden><button data-a="back">${mdi("arrow-left")} Übersicht</button><h2></h2><span class="rclimate"></span><span class="actions"></span></div>
           <div class="stage"><div class="view"></div><div class="floors"></div><div class="empty" hidden></div></div>
           <div class="roomlist" hidden></div>
           <div class="quick"></div>
@@ -180,7 +180,7 @@ class Grundriss3DCard extends HTMLElement {
   // --- Darstellung ---
   allIds() {
     const area = this.currentRoom()?.room;
-    return [...this.areaEntities(area), ...this.plan.floors.flatMap((f) => [...f.devices.map((d) => d.entity), ...f.openings.flatMap((o) => [o.entity, o.cover, o.lock]), ...f.furniture.map((m) => m.entity)])].filter(Boolean);
+    return [...areaEntities(area, this._hass), ...this.plan.floors.flatMap((f) => [...f.rooms.flatMap((r) => [r.temp, r.hum, this._hass.areas?.[r.area]?.temperature_entity_id, this._hass.areas?.[r.area]?.humidity_entity_id]), ...f.devices.map((d) => d.entity), ...f.openings.flatMap((o) => [o.entity, o.cover, o.lock]), ...f.furniture.map((m) => m.entity)])].filter(Boolean);
   }
 
   update(reframe = false) {
@@ -227,13 +227,6 @@ class Grundriss3DCard extends HTMLElement {
     return { ...floor, rooms: [room], devices: floor.devices.filter(mine), furniture: floor.furniture.filter(mine), openings: floor.openings.filter(onEdge) };
   }
 
-  // Alle Entitäten des verknüpften Home-Assistant-Bereichs
-  areaEntities(room) {
-    if (!room?.area) return [];
-    const { entities = {}, devices = {}, states } = this._hass;
-    return Object.values(entities).filter((e) => (e.area_id || devices[e.device_id]?.area_id) === room.area && !e.hidden && !e.entity_category && states[e.entity_id]).map((e) => e.entity_id);
-  }
-
   openRoom(r) {
     this.roomView = r;
     this.target = null;
@@ -250,8 +243,11 @@ class Grundriss3DCard extends HTMLElement {
   renderRoom() {
     const current = this.currentRoom();
     if (!current) return;
-    const { room } = current, part = this.roomFloor(current), s = this._hass.states;
-    const ids = [...new Set([...part.devices.map((d) => d.entity), ...part.furniture.map((m) => m.entity), ...part.openings.flatMap((o) => [o.entity, o.cover, o.lock]), ...this.areaEntities(room)])].filter(Boolean);
+    const { floor, room } = current, s = this._hass.states;
+    const air = roomClimate(floor, room, this._hass), num = (v) => v.toLocaleString("de-DE", { maximumFractionDigits: 1 });
+    this.root.querySelector(".rclimate").innerHTML = (air.temp != null ? `<span>${mdi("thermometer")} ${num(air.temp)} °C</span>` : "") + (air.hum != null ? `<span>${mdi("water-percent")} ${num(air.hum)} %</span>` : "");
+    // Platzierte Entitäten sind immer dabei, außer sie wurden für diesen Raum ausgeblendet
+    const ids = [...new Set([...placedEntities(floor, room).filter((id) => room.ents?.[id] !== false), ...air.ids.filter((id) => s[id] && !id.startsWith("weather.") && room.ents?.[id] !== false), ...areaEntities(room, this._hass).filter((id) => entityShown(id, room, this._hass))])];
     const lit = ids.filter((id) => domainOf(id) === "light" && s[id]?.state === "on");
     this.root.querySelector(".roombar h2").textContent = room.name;
     this.root.querySelector(".roombar .actions").innerHTML = lit.length ? `<button data-alloff="${lit.map(esc).join(",")}">Licht im Raum aus</button>` : "";
@@ -262,7 +258,7 @@ class Grundriss3DCard extends HTMLElement {
     this.list.innerHTML = groups.map(([title, domains]) => {
       const own = ids.filter((id) => domains.includes(domainOf(id)));
       return own.length ? `<section><h3>${title}</h3>${own.map((id) => this.controls(id)).join("")}</section>` : "";
-    }).join("") || `<p>Noch keine Entitäten in diesem Raum. Setze im Editor Geräte hinein oder weise dem Raum einen Home-Assistant-Bereich zu.</p>`;
+    }).join("") || `<p>Noch keine Entitäten in diesem Raum. Setze im Editor Geräte hinein, weise dem Raum einen Home-Assistant-Bereich zu oder blende dort Entitäten ein.</p>`;
     this.list.scrollTop = scroll;
   }
 

@@ -227,3 +227,10 @@ ha-icon{display:inline-flex;--mdc-icon-size:22px}
 .lockmini{display:flex;align-items:center;gap:10px;text-align:left}.lockmini i{width:14px;height:14px;border-radius:50%;background:#8b919b}.lockmini.locked i{background:#22c55e;box-shadow:0 0 0 4px #22c55e33}.lockmini.unlocked i,.lockmini.open i{background:#ff8a1f;box-shadow:0 0 0 4px #ff8a1f33}.lockmini.jammed i{background:#ef4444}
 @media(prefers-reduced-motion:reduce){.lockhero *{animation:none!important;transition:none!important}}
 .rot3d{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}.rot3d button{background:var(--card-background-color);box-shadow:0 4px 14px #0002}
+.ents{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--divider-color);padding-top:10px}
+.ents h4,.ents h5{margin:0}.ents h5{margin-top:8px;font-size:12px;color:var(--secondary-text-color)}.entcount{color:var(--secondary-text-color)}
+.entlist{max-height:380px;overflow:auto}
+.entlist .srow{font-size:13px;min-height:44px}.entlist .srow>span{flex:1;overflow-wrap:anywhere}.entlist .srow.dim>span,.entlist .srow.dim>ha-icon{opacity:.45}
+.entlist ha-icon{--mdc-icon-size:18px;color:var(--secondary-text-color);flex:none}
+.rclimate{display:flex;gap:8px;flex-wrap:wrap}.rclimate span{display:flex;align-items:center;gap:5px;background:var(--card-background-color);border-radius:20px;padding:7px 13px;font-size:14px;font-weight:600}.rclimate ha-icon{color:var(--primary-color)}
+.roombar h2{flex:0 1 auto}.roombar .rclimate{flex:1}

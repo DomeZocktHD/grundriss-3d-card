@@ -122,7 +122,7 @@ export function roomAt(floor, p) {
 // Deko, die nur schwach leuchtet
 const GLOWING = ["candle", "snowman", "starlight", "pumpkin", "pumpkins", "ghost", "skeleton", "cauldron", "candlearch", "pyramid", "adventwreath", "reindeer", "candycane", "icicles", "cake", "discoball", "heart", "lantern", "firebowl", "bats", "web"];
 // Möbel, die als Lampe gelten: [Lichthöhe, Stärke]
-export const LAMP_TYPES = { floorlamp: [1.4, 1], gardenlamp: [0.8, 0.8], tablelamp: [1.0, 0.7], ledstrip: [1.0, 0.7], stringlights: [1.6, 0.7] };
+export const LAMP_TYPES = { ceilinglamp: [2.1, 1], pendant: [1.42, 1], pendantbar: [1.42, 1], chandelier: [1.6, 1], spots: [2.1, 1], tracklight: [2.05, 1], walllamp: [1.2, 0.8], floorlamp: [1.4, 1], gardenlamp: [0.8, 0.8], tablelamp: [1.0, 0.7], ledstrip: [1.0, 0.7], stringlights: [1.6, 0.7] };
 
 export function lampsOf(floor, states) {
   const out = [];

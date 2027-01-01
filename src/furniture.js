@@ -40,8 +40,8 @@ export const FURNITURE = {
 export const CATEGORIES = {
   "Wohnen und Schlafen": ["sofa", "armchair", "coffeetable", "table", "chair", "desk", "officechair", "bed", "bunkbed", "crib", "nightstand", "dresser", "wardrobe", "shelf", "mirror", "piano", "rug", "plant", "stairs"],
   "Fernsehen, Musik und Gaming": ["tv", "walltv", "projector", "projscreen", "console", "consoleflat", "handheld", "pc", "laptop", "soundbar", "standspeaker", "smartspeaker", "turntable"],
-  Lampen: ["floorlamp", "tablelamp", "ledstrip", "stringlights", "gardenlamp"],
-  "Klima und Luft": ["ac", "acmobile", "acoutdoor", "radiator", "underfloor", "thermostat", "fanheater", "fireplace", "standfan", "purifier", "humidifier", "dehumidifier", "boiler"],
+  Lampen: ["ceilinglamp", "pendant", "pendantbar", "chandelier", "spots", "tracklight", "walllamp", "floorlamp", "tablelamp", "ledstrip", "stringlights", "gardenlamp"],
+  "Klima und Luft": ["ac", "acmobile", "acoutdoor", "radiator", "underfloor", "thermostat", "fanheater", "fireplace", "standfan", "ceilingfan", "purifier", "humidifier", "dehumidifier", "boiler"],
   "Küche und Haushalt": ["kitchen", "barstool", "oven", "hood", "fridge", "dishwasher", "microwave", "coffee", "kettle", "washer", "dryer", "vacuum", "stickvac", "trash"],
   Bad: ["bathtub", "shower", "toilet", "sink"],
   "Smart Home und Technik": ["camera", "router", "server", "walltablet", "printer", "printer3d", "battery", "wallbox", "aquarium", "petfeeder", "treadmill", "exbike"],

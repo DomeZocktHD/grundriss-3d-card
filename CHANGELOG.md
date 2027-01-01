@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.5.0
+
+- Neue Lampen: Deckenlampe, Hängelampe, Esstischlampe, Kronleuchter, Deckenspots, Schienenstrahler und Wandlampe, dazu ein Deckenventilator
+- Die Auswahl „Darstellung“ hat jetzt ein Suchfeld und ist nach Kategorien sortiert
+
 ## 1.4.0
 
 - Möbel und Geräte rasten im Editor an Wänden ein und können nicht mehr in der Wand verschwinden

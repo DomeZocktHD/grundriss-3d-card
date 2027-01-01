@@ -230,7 +230,9 @@ export class Editor {
     const base = auto ? FURNITURE[auto][0] : d === "climate" ? "Heizkörper" : "einfaches Symbol";
     const list = looksFor(d);
     if (current && !list.includes(current)) list.unshift(current);
-    return `<label><span>Darstellung: So sieht es im Haus aus</span><select data-k="look"><option value="">Automatisch (${esc(base)})</option>${list.map((k) => `<option value="${k}" ${k === current ? "selected" : ""}>${esc(FURNITURE[k][0])}</option>`).join("")}</select></label>`;
+    const opt = (k) => `<option value="${k}" ${k === current ? "selected" : ""}>${esc(FURNITURE[k][0])}</option>`;
+    const groups = Object.entries(CATEGORIES).map(([cat, types]) => [cat, types.filter((k) => list.includes(k))]).filter(([, t]) => t.length);
+    return `<label><span>Darstellung: So sieht es im Haus aus</span><select data-k="look"><option value="">Automatisch (${esc(base)})</option>${groups.map(([cat, t]) => `<optgroup label="${cat}">${t.map(opt).join("")}</optgroup>`).join("")}</select></label>`;
   }
 
   action(a, onCancel) {
@@ -781,7 +783,7 @@ const fits = linksOf(o.type) || ["light", "switch"];
     const search = box.querySelector(".entsearch");
     if (search) { search.addEventListener("input", () => { this.entFilter = search.value; this.renderEntities(); }); this.renderEntities(); }
     this.drawPreview();
-    box.querySelectorAll('select[data-k="entity"],select[data-k="cover"],select[data-k="lock"],select[data-k="temp"],select[data-k="hum"],select[data-k="area"]').forEach(searchable);
+    box.querySelectorAll('select[data-k="entity"],select[data-k="cover"],select[data-k="lock"],select[data-k="look"],select[data-k="temp"],select[data-k="hum"],select[data-k="area"]').forEach(searchable);
     if (box.querySelector("img[data-thumb]")) this.loadThumbs();
     box.querySelectorAll("[data-k]").forEach((i) => i.addEventListener("change", () => this.setProp(i.dataset.k, i.type === "checkbox" ? i.checked : i.value)));
   }

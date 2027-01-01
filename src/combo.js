@@ -22,7 +22,7 @@ export function searchable(select) {
     for (const o of select.options) {
       if (words.length && !o.value) continue;
       const name = clean(o);
-      if (!words.every((w) => `${name} ${o.value}`.toLowerCase().includes(w))) continue;
+      if (!words.every((w) => `${name} ${o.value} ${o.parentElement.label || ""}`.toLowerCase().includes(w))) continue;
       if (++hits > MAX) continue;
       const g = o.parentElement.label || "";
       if (g !== group) { group = g; if (g) html += `<h6>${esc(g)}</h6>`; }

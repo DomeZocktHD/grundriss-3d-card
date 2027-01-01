@@ -9,6 +9,7 @@ with sync_playwright() as p:
     pg.on("console",lambda m:m.type in("error","warning") and "ReadPixels" not in m.text and msgs.append(m.text[:300]))
     pg.goto(DEMO); pg.wait_for_timeout(2000)
     pg.locator('.rail [data-nav="settings"]').click(); pg.locator('.panel [data-a="edit"]').click(); pg.wait_for_timeout(1200)
+    def look(v): pg.locator('label:has([data-k="look"]) + .combo .cbtn').click(); pg.locator(f'.combo.open [data-value="{v}"]').click(); pg.wait_for_timeout(120)
     E=lambda s:pg.evaluate(s.replace("ED","document.querySelector('grundriss-3d-card').editor"))
     rot=lambda:E("ED.selected.rot||0")
     def drag(deg,shift=False,shot=None):
@@ -32,8 +33,8 @@ with sync_playwright() as p:
     # Entität (Thermostat) drehen, Darstellung wechseln: Drehung bleibt
     E("ED.sel={type:'devices',id:'climate.wohnzimmer'};ED.refresh()"); drag(270,shot="dreh2.png"); assert rot()==270,rot()
     pg.locator('.rot3d [data-a="rotr"]').click(); assert rot()==315,rot()
-    pg.locator('[data-k="look"]').select_option("ac"); assert rot()==315
-    pg.locator('[data-k="look"]').select_option(""); assert rot()==315 and E("ED.sel.type")=="devices"
+    look("ac"); assert rot()==315
+    look(""); assert rot()==315 and E("ED.sel.type")=="devices"
     E("ED.sel={type:'openings',id:ED.floor.openings[0].id};ED.refresh()"); assert pg.locator('.rot3d').is_hidden() and E("ED.rotHandle()") is None
     pg.locator('[data-a="save"]').click(); pg.wait_for_timeout(800)
     assert pg.evaluate("document.querySelector('grundriss-3d-card').plan.floors[0].devices.find(d=>d.id==='climate.wohnzimmer').rot")==315

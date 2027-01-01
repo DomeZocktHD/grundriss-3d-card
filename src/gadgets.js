@@ -6,6 +6,14 @@ import { DECO, buildDeco } from "./deco.js";
 // [Name, Breite, Tiefe, Höhe, passende Domänen (oder nichts), { top: steht auf Möbeln, z: feste Höhe, icon }]
 const MEDIA = ["media_player", "switch", "remote", "binary_sensor"], PLUG = ["switch", "sensor", "binary_sensor"], LAMP = ["light", "switch"];
 export const GADGETS = {
+  ceilinglamp: ["Deckenlampe", 0.45, 0.45, 0.1, LAMP, { z: 2.1, icon: "ceiling-light" }],
+  pendant: ["Hängelampe", 0.42, 0.42, 0.85, LAMP, { z: 1.35, icon: "ceiling-light" }],
+  pendantbar: ["Esstischlampe (3 Schirme)", 1.1, 0.24, 0.85, LAMP, { z: 1.35, icon: "ceiling-light-multiple" }],
+  chandelier: ["Kronleuchter", 0.75, 0.75, 0.9, LAMP, { z: 1.3, icon: "chandelier" }],
+  spots: ["Deckenspots", 0.9, 0.9, 0.06, LAMP, { z: 2.14, icon: "ceiling-light-multiple" }],
+  tracklight: ["Schienenstrahler", 1.2, 0.14, 0.22, LAMP, { z: 1.98, icon: "track-light" }],
+  walllamp: ["Wandlampe", 0.2, 0.16, 0.3, LAMP, { z: 1.05, icon: "wall-sconce" }],
+  ceilingfan: ["Deckenventilator", 1.2, 1.2, 0.35, ["fan", "switch"], { z: 1.9, icon: "ceiling-fan" }],
   tablelamp: ["Tischlampe", 0.25, 0.25, 0.42, LAMP, { top: 1, icon: "lamp" }],
   ledstrip: ["LED-Streifen", 1.5, 0.06, 0.04, LAMP, { z: 1.0, icon: "led-strip-variant" }],
   nightstand: ["Nachttisch", 0.45, 0.4, 0.5],
@@ -92,7 +100,7 @@ export const GADGETS = {
 // Auf diesen Möbeln landen Tischgeräte automatisch (Höhe der Stellfläche)
 export const SURFACES = { tv: 0.43, desk: 0.75, table: 0.75, coffeetable: 0.45, kitchen: 0.9, dresser: 0.85, nightstand: 0.5, washer: 0.85, dryer: 0.85, gardentable: 0.74 };
 // Darunter oder darüber fährt ein Saugroboter problemlos
-export const PASSABLE = ["rug", "underfloor", "thermostat", "table", "coffeetable", "desk", "chair", "bed", "barstool", "ledstrip", "walltv", "ac", "camera", "wallbox", "walltablet", "starlight", "hood", "parasol", "stringlights", "vacuum", "mower", "lounger"];
+export const PASSABLE = ["rug", "ceilinglamp", "pendant", "pendantbar", "chandelier", "spots", "tracklight", "walllamp", "ceilingfan", "underfloor", "thermostat", "table", "coffeetable", "desk", "chair", "bed", "barstool", "ledstrip", "walltv", "ac", "camera", "wallbox", "walltablet", "starlight", "hood", "parasol", "stringlights", "vacuum", "mower", "lounger"];
 export const MUSIC_TYPES = ["soundbar", "standspeaker", "smartspeaker", "turntable"];
 
 // Läuft das verknüpfte Gerät gerade? Berücksichtigt auch Strommess- und Statussensoren
@@ -163,6 +171,46 @@ export function buildGadget(f, h, ctx, t) {
   const cone = (rt, rb, ch, x, y, z) => { cyl(rt, rb, ch, 0xd9d4ca, x, y, z); };
 
   switch (f.type) {
+    // --- Decken- und Wandlampen; y = 0 ist die Unterkante ---
+    case "ceilinglamp":
+      cyl(w * 0.5, w * 0.5, h * 0.45, WHITE, 0, h * 0.78, 0); lit(new THREE.CylinderGeometry(w * 0.47, w * 0.4, h * 0.55, 32), ctx.color, 0, h * 0.28, 0, 0xd9dde2); add(new THREE.TorusGeometry(w * 0.49, 0.008, 8, 40), mat(STEEL), 0, h * 0.55, 0).rotation.x = Math.PI / 2;
+      if (on) glow(0, 1.1);
+      break;
+    case "pendant": case "pendantbar": {
+      const many = f.type === "pendantbar", r = many ? Math.min(d * 0.5, w * 0.13) : w * 0.5, top = h - 0.03;
+      if (many) { box(w * 0.8, 0.03, 0.06, DARK, 0, top, 0); } else cyl(0.06, 0.06, 0.03, DARK, 0, top, 0);
+      for (const x of many ? [-0.34, 0, 0.34] : [0]) {
+        rod([x * w, r * 0.85, 0], [x * w, top, 0], 0.005, BLACK);
+        // Milchglasschirm mit dunkler Kappe: leuchtet auch von oben gesehen
+        const dome = lit(new THREE.SphereGeometry(r, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), ctx.color, x * w, r * 0.12, 0, 0xd5d9df); dome.scale.y = 0.85; dome.material.side = THREE.DoubleSide;
+        const cap = add(new THREE.SphereGeometry(r * 1.02, 28, 8, 0, Math.PI * 2, 0, Math.PI * 0.2), mat(0x2f343c), x * w, r * 0.12, 0); cap.scale.y = 0.87;
+        if (on) { const s = ctx.glow(); s.position.set(x * w, 0, 0); s.position.y = r * 0.5; s.scale.setScalar(many ? 0.75 : 1.3); g.add(s); }
+      }
+      break;
+    }
+    case "chandelier": {
+      const GOLD = 0xcfa64a; rod([0, 0.2, 0], [0, h, 0], 0.008, GOLD); cyl(0.06, 0.06, 0.03, GOLD, 0, h - 0.015, 0); add(new THREE.SphereGeometry(0.055, 18, 12), mat(GOLD), 0, 0.2, 0); add(new THREE.SphereGeometry(0.03, 14, 10), mat(GOLD), 0, 0.1, 0);
+      for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3, c = Math.cos(a), s = Math.sin(a), R = w * 0.44; rod([0, 0.18, 0], [c * R * 0.6, 0.09, s * R * 0.6], 0.008, GOLD); rod([c * R * 0.6, 0.09, s * R * 0.6], [c * R, 0.17, s * R], 0.008, GOLD); cyl(0.03, 0.018, 0.016, GOLD, c * R, 0.18, s * R); cyl(0.011, 0.011, 0.07, WHITE, c * R, 0.22, s * R); const b = lit(new THREE.SphereGeometry(0.019, 12, 10), ctx.color, c * R, 0.275, s * R, 0xd9dde2); b.scale.y = 1.6; }
+      if (on) glow(0.24, 1.3);
+      break;
+    }
+    case "spots":
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const x = sx * w * 0.38, z = sz * d * 0.38; cyl(0.06, 0.06, h * 0.6, STEEL, x, h * 0.6, z); lit(new THREE.CylinderGeometry(0.045, 0.045, 0.012, 20), ctx.color, x, h * 0.26, z, 0xb9bec6); if (on) { const s = ctx.glow(); s.position.set(x, 0, z); s.scale.setScalar(0.4); g.add(s); } }
+      break;
+    case "tracklight":
+      box(w, 0.03, 0.04, WHITE, 0, h - 0.015, 0);
+      for (const x of [-0.38, -0.13, 0.13, 0.38]) { rod([x * w, h - 0.03, 0], [x * w, h * 0.5, 0], 0.008, STEEL); const head = new THREE.Group(); head.position.set(x * w, h * 0.42, 0); head.rotation.x = x > 0 === (Math.abs(x) > 0.2) ? 0.5 : -0.5; g.add(head); head.add(cyl(0.035, 0.045, 0.11, 0x2f343c, 0, 0, 0), lit(new THREE.CylinderGeometry(0.038, 0.038, 0.008, 20), ctx.color, 0, -0.057, 0, 0xb9bec6)); if (on) { const s = ctx.glow(); s.position.set(x * w, h * 0.15, 0); s.scale.setScalar(0.4); g.add(s); } }
+      break;
+    case "walllamp":
+      box(w * 0.4, h * 0.5, 0.025, STEEL, 0, h * 0.45, -d / 2 + 0.013); rod([0, h * 0.45, -d / 2], [0, h * 0.45, 0], 0.012, STEEL); lit(new THREE.CylinderGeometry(w * 0.42, w * 0.3, h * 0.6, 24, 1, true), ctx.color, 0, h * 0.55, 0.01, 0xd9d4c8).material.side = THREE.DoubleSide;
+      if (on) glow(h * 0.55, 1, 0.05);
+      break;
+    case "ceilingfan": {
+      rod([0, 0.14, 0], [0, h, 0], 0.016, STEEL); cyl(0.07, 0.07, 0.03, STEEL, 0, h - 0.015, 0); cyl(0.1, 0.12, 0.1, WHITE, 0, 0.1, 0); add(new THREE.SphereGeometry(0.085, 20, 12), mat(0xf4f1e8), 0, 0.05, 0);
+      const fan = new THREE.Group(); fan.position.y = 0.11; g.add(fan); for (let i = 0; i < 4; i++) { const arm = new THREE.Group(); arm.rotation.y = (i * Math.PI) / 2; const blade = box(w * 0.37, 0.012, 0.13, WOOD, w * 0.3, 0, 0, 0.005); blade.rotation.x = 0.18; arm.add(blade); fan.add(arm); }
+      spin(fan, "y", 7);
+      break;
+    }
     case "tablelamp":
       cyl(w * 0.3, w * 0.34, 0.03, DARK, 0, 0.015, 0); cyl(0.012, 0.012, h * 0.55, DARK, 0, h * 0.3, 0);
       lit(new THREE.CylinderGeometry(w * 0.28, w * 0.48, h * 0.42, 24), ctx.color, 0, h * 0.78, 0, 0xc4c8cf);

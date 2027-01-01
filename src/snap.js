@@ -5,9 +5,10 @@ import { domainOf, hasWalls, wallsOf } from "./model.js";
 
 const HALF = 0.07, GAP = 0.004, NEAR = 0.22;
 // Hängen immer an der Wand: drehen sich beim Ziehen von selbst mit dem Rücken zur Wand
-const MOUNTED = ["radiator", "ac", "walltv", "walltablet", "thermostat", "wallbox", "hood", "mirror", "camera", "starlight", "ledstrip", "projscreen", ...DECO_MOUNTED];
+const MOUNTED = ["walllamp", "radiator", "ac", "walltv", "walltablet", "thermostat", "wallbox", "hood", "mirror", "camera", "starlight", "ledstrip", "projscreen", ...DECO_MOUNTED];
 // Stehen üblicherweise mit dem Rücken an der Wand: werden beim Einfügen passend gedreht
 const BACKED = [...MOUNTED, "tv", "wardrobe", "shelf", "kitchen", "sofa", "bed", "desk", "piano", "dresser", "nightstand", "fireplace", "washer", "dryer", "dishwasher", "oven", "fridge", "toilet", "sink", "bathtub", "battery", "boiler", "acmobile", "acoutdoor", "crib", "bunkbed", "server"];
+const CEILING = ["ceilinglamp", "pendant", "pendantbar", "chandelier", "spots", "ceilingfan"];
 const FREE = ["underfloor", "fence", "stringlights"];
 
 // Grundfläche eines Plan-Elements; null = Lampe, Sensor usw. ohne feste Größe
@@ -30,6 +31,7 @@ const edges = (floor) => wallsOf({ rooms: floor.rooms.filter(hasWalls) }).map((w
 export function settle(o, floor, states, { align = "always", snap = true } = {}) {
   const box = footprint(o, states);
   if (!box) return [];
+  if (CEILING.includes(box.type)) snap = false;
   const walls = edges(floor), list = align === "new" ? BACKED : align === "always" ? MOUNTED : [];
   const at = (w) => { const dx = o.x - w.a[0], dy = o.y - w.a[1]; return { t: dx * w.ux + dy * w.uy, s: -dx * w.uy + dy * w.ux }; };
   if (list.includes(box.type)) {

@@ -12,13 +12,14 @@ with sync_playwright() as p:
     pg.locator('.roomlabel[data-room="Bad"]').click(); pg.wait_for_timeout(900); pg.screenshot(path=OUT+"g2.png"); pg.locator('[data-a="back"]').click()
     pg.locator('.rail [data-nav="settings"]').click(); pg.locator('.panel [data-a="edit"]').click(); pg.wait_for_timeout(1500)
     ed="document.querySelector('grundriss-3d-card').editor"
+    def look(v): pg.locator('label:has([data-k="look"]) + .combo .cbtn').click(); pg.locator(f'.combo.open [data-value="{v}"]').click(); pg.wait_for_timeout(120)
     E=lambda s:pg.evaluate(s.replace("ED",ed))
     # Schlafzimmer-Thermostat (Entität) -> Fußbodenheizung -> Klimaanlage -> Automatik
     E("ED.sel={type:'devices',id:'climate.schlafzimmer'};ED.refresh()")
     print("Auswahl:",pg.locator('[data-k="look"] option').all_inner_texts())
-    pg.locator('[data-k="look"]').select_option("underfloor"); print(E("JSON.stringify(ED.selected)"))
-    pg.locator('[data-k="look"]').select_option("ac"); pg.wait_for_timeout(700); print(E("JSON.stringify(ED.selected)")); pg.locator('[data-angle="side"]').click(); pg.wait_for_timeout(300); pg.screenshot(path=OUT+"g3.png")
-    pg.locator('[data-k="look"]').select_option(""); print(E("JSON.stringify(ED.selected)"))
+    look("underfloor"); print(E("JSON.stringify(ED.selected)"))
+    look("ac"); pg.wait_for_timeout(700); print(E("JSON.stringify(ED.selected)")); pg.locator('[data-angle="side"]').click(); pg.wait_for_timeout(300); pg.screenshot(path=OUT+"g3.png")
+    look(""); print(E("JSON.stringify(ED.selected)"))
     for i in range(3): pg.locator('[data-a="undo"]').click()
     print("Rückgängig:",E("JSON.stringify([ED.floor.devices.some(d=>d.id=='climate.schlafzimmer'),ED.history.length])"))
     # im 3D-Bild ziehen

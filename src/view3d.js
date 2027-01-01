@@ -8,6 +8,8 @@ import { AC_TYPES, climateAction, itemOn, MUSIC_TYPES, PASSABLE } from "./gadget
 import { FURNITURE, elevation, onItem, iconOf, autoLook, buildFurniture } from "./furniture.js";
 
 import { floorType, floorTexture, shadowTexture, screenTexture, coverTexture, TILE_M } from "./textures.js";
+import { airChips } from "./air.js";
+import { buildOpening, styleKey, styleOf, openingName } from "./doors.js";
 import { wind, notes, heat, airflow, puff, water } from "./effects.js";
 import { roomLight, lightRays } from "./lighting.js";
 
@@ -209,7 +211,7 @@ export class View3D {
       const own = lamps.filter((l) => roomAt(floor, [l.x, l.y]) === room);
       const open = !hasWalls(room);
       // Carport hat ein Dach, bekommt aber seitlich Tageslicht
-      const natural = open ? (kindOf(room) === "carport" ? 0.7 : 1) : windowLight(floor, room, hass.states);
+      const natural = open ? (kindOf(room) === "carport" ? 0.7 : 1) : windowLight(floor, room, hass.states, (o) => !!styleOf(o, floor)?.outside);
       const ambient = grey(0.17 + day * (0.05 + 0.8 * natural));
       const main = own.filter((l) => !l.noRays && l.strength > 0.5);
       if (main.length) {
@@ -266,13 +268,16 @@ export class View3D {
     // Schild je Raum: Name, Temperatur, Lichtstatus
     const lamps = [...floor.devices.filter((d) => domainOf(d.entity) === "light" || d.lamp), ...floor.furniture.filter((m) => LAMP_TYPES[m.type] && m.entity)].filter((d) => roomAt(floor, [d.x, d.y]) === room);
     const on = lamps.filter((d) => st(d.entity)?.state === "on").length;
-    const info = [air.temp != null ? `${Math.round(air.temp)}°` : "", air.hum != null ? `${Math.round(air.hum)} %` : "", !lamps.length ? "" : !on ? "Licht aus" : lamps.length === 1 ? "Licht an" : `${on} von ${lamps.length} an`].filter(Boolean).join(" · ");
+    // Mit Klimawerten reicht beim Licht die Kurzform; an/aus zeigt schon die Glühbirne
+    const chips = airChips(air, room, this.hass);
+    const light = !lamps.length ? "" : !on ? "Licht aus" : lamps.length === 1 ? "Licht an" : `${on} von ${lamps.length} an`;
+    const info = chips + (light && (!chips || (lamps.length > 1 && on)) ? `<em>${light}</em>` : "");
     const pill = this.addLabel(`${lamps.length ? `<i class="${on ? "on" : ""}"><ha-icon icon="mdi:lightbulb${on ? "" : "-outline"}"></ha-icon></i>` : ""}<span><b>${esc(room.name)}</b>${info ? `<small>${info}</small>` : ""}</span>`, "roomlabel", new THREE.Vector3(cx + this.off, 0.8, cz), () => this.h.room(mesh.userData.room));
     this.markers[this.markers.length - 1].pill = true;
     const mine = [...floor.devices, ...floor.furniture.filter((m) => m.entity && (MUSIC_TYPES.includes(m.type) || domainOf(m.entity) === "climate"))].filter((d) => roomAt(floor, [d.x, d.y]) === room).map((d) => st(d.entity) && { ...st(d.entity), action: climateAction(st(d.entity), d.type || autoLook(d.entity, st(d.entity))) });
     const edge = floor.openings.filter((o) => o.type !== "garage" && room.points.some((p, i) => projectOnSegment([o.x, o.y], p, room.points[(i + 1) % room.points.length]).dist < 0.15));
     const badges = [
-      this.effect("wind") && hasWalls(room) && edge.some((o) => o.type === "window" && isOpen(st(o.entity))) && ["wind", "weather-windy", "Fenster offen"],
+      this.effect("wind") && hasWalls(room) && edge.some((o) => (o.type === "window" || styleOf(o, floor)?.outside) && isOpen(st(o.entity))) && ["wind", "weather-windy", "Fenster offen"],
       this.effect("music") && mine.some((s) => s?.entity_id?.startsWith("media_player.") && s.state === "playing") && ["music", "music-note", "Musik läuft"],
       this.effect("heat") && mine.some((s) => s?.action === "heating") && ["heat", "fire", "Heizung läuft"],
       this.effect("heat") && mine.some((s) => s?.action === "cooling") && ["cool", "snowflake", "Kühlung läuft"],
@@ -375,65 +380,56 @@ export class View3D {
     const windy = open && !garage && this.effect("wind");
     const color = open ? (windy ? 0x3f97f0 : 0xff5a36) : isWin ? 0x7cc4ff : garage ? 0x9ca3af : 0xa0785a;
     const side = o.flip ? -1 : 1;
-    const hinge = new THREE.Group();
-    hinge.position.set(s, y0, 0);
-    hinge.userData.item = o.id;
-    grp.add(hinge);
-    const leaf = this.box(hinge, width, h, 0.05, this.mat(color, isWin ? { transparent: true, opacity: open ? 0.75 : 0.45 } : {}), width / 2, h / 2, 0);
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(leaf.geometry), new THREE.LineBasicMaterial({ color: open ? (windy ? 0x1668c4 : 0xff2d00) : 0x52606d }));
-    leaf.add(edges);
-    const frame = this.mat(open ? color : isWin ? 0xffffff : 0x8a6244);
-    if (isWin) {
-      // Flügelrahmen mit Mittelsprosse
-      for (const y of [-h / 2 + 0.025, h / 2 - 0.025]) this.box(leaf, width, 0.05, 0.08, frame, 0, y, 0);
-      for (const x of [-width / 2 + 0.025, 0, width / 2 - 0.025]) this.box(leaf, 0.05, h, 0.08, frame.clone(), x, 0, 0);
-      this.box(grp, width + 0.12, 0.04, WALL_T + 0.12, this.mat(0xe7e2d8), s + width / 2, y0 - 0.01, 0);
-    } else if (!garage) {
-      for (const z of [-0.04, 0.04]) {
-        this.box(leaf, width * 0.68, h * 0.74, 0.012, frame.clone(), 0, 0, z * 0.75);
-        this.box(leaf, 0.12, 0.03, 0.04, this.mat(0xd7dbe0), width * 0.36, 0, z * 1.4);
-      }
-    } else {
-      for (let i = 1; i < 5; i++) this.box(leaf, width, 0.012, 0.062, this.mat(0x6b7280), 0, -h / 2 + (i * h) / 5, 0);
-    }
-    // Türzarge bzw. Fensterlaibung
-    for (const x of [s + 0.02, s + width - 0.02]) this.box(grp, 0.04, h, WALL_T + 0.02, this.mat(isWin ? 0xffffff : 0xcbbba5), x, y0 + h / 2, 0);
+    let leaf, lockX = 0;
     if (garage) {
+      const hinge = new THREE.Group();
+      hinge.position.set(s, y0, 0);
+      hinge.userData.item = o.id;
+      grp.add(hinge);
+      leaf = this.box(hinge, width, h, 0.05, this.mat(open ? color : o.color || color), width / 2, h / 2, 0);
+      for (let i = 1; i < 5; i++) this.box(leaf, width, 0.012, 0.062, this.mat(0x6b7280), 0, -h / 2 + (i * h) / 5, 0);
+      for (const x of [s + 0.02, s + width - 0.02]) this.box(grp, 0.04, h, WALL_T + 0.02, this.mat(o.frame || 0xcbbba5), x, y0 + h / 2, 0);
       // Garagentor schiebt sich nach oben
       const pos = shutter?.attributes.current_position ?? (open ? 100 : 0);
       leaf.scale.y = Math.max(0.08, 1 - pos / 100);
       leaf.position.y = h - (h * leaf.scale.y) / 2;
-    } else if (tilted) hinge.rotation.x = 0.35 * side;
-    else if (open) hinge.rotation.y = -1.1 * side;
+    } else {
+      const built = buildOpening(o, styleKey(o, this.floor), { w: width, h, wall: WALL_T, mat: (c) => this.mat(c), open, tilted, tone: open ? color : null });
+      built.group.position.set(s, y0, 0);
+      built.group.userData.item = o.id;
+      grp.add(built.group);
+      ({ leaf, lockX } = built);
+      if (isWin) this.box(grp, width + 0.12, 0.04, WALL_T + 0.12, this.mat(0xe7e2d8), s + width / 2, y0 - 0.01, 0);
+    }
     if (windy) {
       grp.updateWorldMatrix(true, false);
       const inside = (n) => { const p = grp.localToWorld(new THREE.Vector3(s + width / 2, 0, n)); const room = roomAt(this.floor, [p.x - this.off, p.z]); return !!room && hasWalls(room); };
       const plus = inside(0.35), minus = inside(-0.35);
       // Innentüren zwischen zwei Zimmern ziehen nicht
-      if (isWin || plus !== minus) wind(grp, this.anim, s + width / 2, width, plus ? 1 : -1);
+      if (isWin || (o.ext ?? plus !== minus)) wind(grp, this.anim, s + width / 2, width, plus ? 1 : -1);
     }
     if (open && !windy) {
       this.box(grp, width, 0.04, WALL_T + 0.08, new THREE.MeshBasicMaterial({ color: 0xff3b1f }), s + width / 2, y0 + 0.02, 0);
       grp.updateWorldMatrix(true, false);
       const pos = grp.localToWorld(new THREE.Vector3(s + width / 2, y0 + h + 0.35, 0));
-      this.addLabel(`${isWin ? "Fenster" : garage ? "Garagentor" : "Tür"} ${tilted ? "gekippt" : "offen"}`, "alert", pos, () => this.h.entity(o.entity, true));
+      this.addLabel(`${openingName(o, this.floor)} ${tilted ? "gekippt" : "offen"}`, "alert", pos, () => this.h.entity(o.entity, true));
     }
     if (shutter && !garage) {
       const position = shutter.attributes.current_position ?? (shutter.state === "closed" ? 0 : 100);
       const drop = h * (1 - position / 100);
       if (drop > 0.02) this.box(grp, width, drop, 0.04, this.mat(0x6b7280), s + width / 2, y0 + h - drop / 2, 0.08 * side);
     }
-    if (o.lock) {
+    if (o.lock && leaf) {
       const s2 = st(o.lock), cls = lockClass(s2), moving = cls.startsWith("moving");
       const tone = moving ? 0x3b82f6 : { locked: 0x22c55e, unlocked: 0xff8a1f, open: 0xff8a1f, jammed: 0xef4444 }[cls] || 0x9ca3af;
       if (h > 0.5) for (const z of [-1, 1]) {
         // Schlossgehäuse mit leuchtendem Ring auf beiden Seiten der Tür
         const body = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.05, 28), this.mat(0x1f2328));
         body.rotation.x = Math.PI / 2;
-        body.position.set(width * 0.36, 0.2, z * 0.05);
+        body.position.set(lockX, 0.2, z * 0.05);
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.016, 10, 36, moving ? 4.4 : Math.PI * 2), new THREE.MeshBasicMaterial({ color: tone, transparent: true }));
-        ring.position.set(width * 0.36, 0.2, z * 0.078);
-        const knob = this.box(leaf, 0.022, 0.1, 0.03, this.mat(0xd7dbe0), width * 0.36, 0.2, z * 0.085);
+        ring.position.set(lockX, 0.2, z * 0.078);
+        const knob = this.box(leaf, 0.022, 0.1, 0.03, this.mat(0xd7dbe0), lockX, 0.2, z * 0.085);
         knob.rotation.z = cls === "locked" ? Math.PI / 2 : 0;
         leaf.add(body, ring);
         if (moving) this.anim.push((t) => (ring.rotation.z = -t * 5));

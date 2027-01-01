@@ -7,9 +7,9 @@ with sync_playwright() as p:
     pg=b.new_page(viewport={"width":1280,"height":860}); msgs=[]
     pg.on("pageerror",lambda e:msgs.append("ERR "+str(e))); pg.on("console",lambda m:m.type=="error" and msgs.append(m.text))
     pg.goto(DEMO); pg.wait_for_timeout(1800)
-    pill=lambda r:(pg.locator(f'.roomlabel[data-room="{r}"] small').inner_text() if pg.locator(f'.roomlabel[data-room="{r}"] small').count() else "")
+    pill=lambda r:(pg.locator(f'.roomlabel[data-room="{r}"] small').inner_text().replace("\n"," ") if pg.locator(f'.roomlabel[data-room="{r}"] small').count() else "")
     pg.screenshot(path=OUT+"klima_plan.png"); print({r:pill(r) for r in ["Wohnzimmer","Garten","Garage","Küche","Bad"]})
-    assert pill("Garten").startswith("-1° · 81 %"); assert pill("Wohnzimmer").startswith("20°") 
+    assert pill("Garten").replace("\n"," ").startswith("-1° 81%"); assert pill("Wohnzimmer").startswith("20°") 
     pg.evaluate("demoSet('sensor.garten_temperatur','7.2')"); pg.wait_for_timeout(200); assert pill("Garten").startswith("7°")
     pg.evaluate("demoSet('sensor.garten_feuchte','unavailable')"); pg.wait_for_timeout(200); assert "%" not in pill("Garten")
     pg.evaluate("demoSet('sensor.garten_feuchte','81')")
@@ -21,8 +21,8 @@ with sync_playwright() as p:
     E("ED.sel={type:'rooms',id:'s'};ED.refresh()"); pg.locator('[data-k="temp"]').select_option("none")
     pg.locator('[data-a="save"]').click(); pg.wait_for_timeout(700)
     print({r:pill(r) for r in ["Wohnzimmer","Garage","Schlafzimmer"]})
-    assert pill("Wohnzimmer").startswith("20° · 46 %") and pill("Garage").startswith("-1°") and "°" not in pill("Schlafzimmer")
+    assert pill("Wohnzimmer").replace("\n"," ").startswith("20° 46%") and pill("Garage").startswith("-1°") and "°" not in pill("Schlafzimmer")
     pg.locator('.roomlabel[data-room="Wohnzimmer"]').click(); pg.wait_for_timeout(1000); print(pg.locator('.rclimate').inner_text()); pg.screenshot(path=OUT+"klima_raum.png")
-    assert "20,4 °C" in pg.locator('.rclimate').inner_text() and "46 %" in pg.locator('.rclimate').inner_text()
+    assert "20,4 °C" in pg.locator('.rclimate').inner_text() and "Ideal" in pg.locator('.rclimate').inner_text()
     assert not msgs,msgs
     print("Raumklima ok"); b.close()

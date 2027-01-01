@@ -147,7 +147,17 @@ Unter **Möbel & Geräte** findest du über 100 Modelle mit Vorschaubild und Suc
 
 ## Temperatur und Luftfeuchtigkeit
 
-Im Editor einen Raum, den Garten, die Garage usw. antippen und links **Temperatursensor** und **Luftfeuchtigkeitssensor** wählen. Die Werte stehen auf dem Raumschild und oben auf der Raumseite. Bei **Automatisch** nimmt die Karte die Sensoren, die in Home Assistant für den Bereich eingestellt sind, oder im Raum platzierte Geräte. Für draußen kannst du auch deine Wetter-Entität nehmen.
+Im Editor einen Raum, den Garten, die Garage usw. antippen und links **Temperatursensor** und **Luftfeuchtigkeitssensor** wählen. Die Werte stehen mit farbigem Symbol auf dem Raumschild und als Ring-Anzeige oben auf der Raumseite. Drinnen heißt bei der Temperatur blau kalt, türkis kühl, grün angenehm (19 bis 24,5 °C), orange warm und rot heiß. Bei der Feuchtigkeit ist 40 bis 60 % ideal. Bei **Automatisch** nimmt die Karte die Sensoren, die in Home Assistant für den Bereich eingestellt sind, oder im Raum platzierte Geräte. Für draußen kannst du auch deine Wetter-Entität nehmen.
+
+## Türen und Fenster
+
+Im Editor eine Tür oder ein Fenster antippen:
+
+- **Türart:** Raumtür, Glastür, Doppeltür, Schiebetür, offener Durchgang, Haustür (auch mit Seitenteil), Terrassen-/Balkontür (ein- und zweiflügelig oder zum Schieben). Fenster gibt es ein- und zweiflügelig, zum Schieben oder fest verglast.
+- **Farben:** Tür, Zarge und Rahmen. **Farben für alle dieser Art** überträgt sie auf die ganze Etage.
+- **Öffnungsrichtung:** Im Plan zeigt ein Bogen, wohin sich Tür oder Fenster öffnet. Ändern kannst du sie links über die kleinen Zeichnungen oder direkt im Plan: **⇅** wechselt die Raumseite, **⇄** den Anschlag.
+
+Solange du keine Türart wählst, entscheidet die Karte nach der Lage: zwischen zwei Zimmern eine Raumtür, zur Terrasse eine Terrassentür, sonst nach draußen eine Haustür.
 
 ## Smartlock
 

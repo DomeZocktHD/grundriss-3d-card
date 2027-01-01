@@ -3,12 +3,14 @@ import { canMeasure, measure, measureSource, areaEntities, entityShown, placedEn
 
 import { FLOOR_TYPES, floorType, floorCanvas, TILE_M } from "./textures.js";
 import { isDoorLock } from "./lock.js";
+import { fillDirections, inward, STYLES, styleKey, styleOf, sidesOf } from "./doors.js";
 import { View3D } from "./view3d.js";
-import { drawItem, thumb, releasePreview } from "./preview.js";
+import { drawOpening, drawItem, thumb, releasePreview } from "./preview.js";
 import { FURNITURE, CATEGORIES, looksFor, autoLook, linksOf, isTop, onItem, elevation } from "./furniture.js";
 
 const WALL_COLORS = ["#f3eee4", "#ffffff", "#d9cbb2", "#b8c9b0", "#aebfd1", "#e3b7a6", "#e8c766", "#8d9299", "#3f5a73", "#7a3b3b"];
 const FLOOR_COLORS = ["#c08a55", "#7a5235", "#d8c7a5", "#e6e6e3", "#8b8f94", "#3c3f44", "#5f7794", "#8a9a6b", "#a85d52", "#d9b8c4"];
+const DOOR_COLORS = ["#f4f2ec", "#d9b98c", "#c79a63", "#a0785a", "#6b4a32", "#9aa0a8", "#3b424c", "#1d1f23", "#9c3a34", "#3f5f4b", "#35557a"];
 const colors = (label, key, value, list, fallback) => `<div class="colors"><span>${label}</span><div>${list.map((c) => `<button data-swatch="${key}:${c}" style="background:${c}" class="${c === value ? "sel" : ""}" title="${c}" aria-label="${label} ${c}"></button>`).join("")}<input type="color" data-k="${key}" value="${value || fallback}" aria-label="${label}: eigene Farbe"></div><button data-swatch="${key}:">Standard</button></div>`;
 
 const TOOLS = [["select", "Auswählen"], ["rect", "Raum (Rechteck)"], ["poly", "Raum (frei)"], ["window", "Fenster"], ["door", "Tür"], ["garage", "Garagentor"], ["device", "Entität"], ["furniture", "Möbel & Geräte"]];
@@ -16,8 +18,8 @@ const HINTS = {
   select: "Antippen zum Auswählen, ziehen zum Verschieben, am blauen Griff drehen. Leere Fläche ziehen = Ansicht bewegen.",
   rect: "Von einer Ecke zur gegenüberliegenden ziehen.",
   poly: "Ecke für Ecke antippen. Zum Abschließen den ersten Punkt antippen.",
-  window: "Auf eine Wand tippen.",
-  door: "Auf eine Wand tippen.",
+  window: "Auf eine Wand tippen. Danach Art, Farbe und Öffnungsrichtung wählen.",
+  door: "Auf eine Wand tippen. Danach Türart, Farbe und Öffnungsrichtung wählen.",
   garage: "Auf eine Wand der Garage tippen.",
   device: "Links eine Entität wählen und in den Plan tippen. Danach das Aussehen festlegen.",
   furniture: "Möbelstück wählen, dann in den Plan tippen.",
@@ -62,6 +64,8 @@ export class Editor {
       else if (b.dataset.angle) { this.angle = b.dataset.angle; this.drawPreview(); }
       else if (b.dataset.tool) { this.tool = b.dataset.tool; this.draft = null; this.sel = null; this.refresh(); }
       else if (b.dataset.floor) { this.fi = +b.dataset.floor; this.sel = null; this.draft = null; this.refresh(); }
+      else if (b.dataset.style) this.setProp("style", b.dataset.style);
+      else if (b.dataset.dir) this.setDirection(b.dataset.dir[0] === "1", b.dataset.dir[1] === "1");
       else if (b.dataset.swatch) { const [k, v] = b.dataset.swatch.split(":"); this.setProp(k, v); }
       else if (b.dataset.furn) { this.furnPick = b.dataset.furn; this.el.querySelectorAll("[data-furn]").forEach((x) => x.classList.toggle("active", x === b)); }
       else if (b.dataset.pick) { this.pick = b.dataset.pick; this.renderList(); }
@@ -166,10 +170,17 @@ export class Editor {
   drawPreview() {
     const canvas = this.el.querySelector(".preview canvas"), o = this.selected;
     if (!canvas || !o) return;
+    if (this.sel.type === "openings") {
+      try { drawOpening(canvas, o, styleKey(o, this.floor), this.angle || "iso"); } catch { canvas.hidden = true; }
+      return this.previewControls(canvas);
+    }
     const type = this.sel.type === "furniture" ? o.type : autoLook(o.entity, this.hass.states[o.entity]);
     if (!type) return;
     const size = this.sel.type === "furniture" ? o : { type, w: FURNITURE[type][1], d: FURNITURE[type][2] };
     try { drawItem(canvas, { ...size, type }, this.angle || "iso", true); } catch { canvas.hidden = true; }
+    this.previewControls(canvas);
+  }
+  previewControls(canvas) {
     this.el.querySelectorAll("[data-angle]").forEach((b) => b.classList.toggle("active", b.dataset.angle === (Array.isArray(this.angle) ? "" : this.angle || "iso")));
     if (canvas.dataset.ready) return;
     canvas.dataset.ready = "1";
@@ -239,6 +250,7 @@ export class Editor {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } else if (a === "delete") this.remove();
     else if ((a === "rotl" || a === "rotr") && this.canRotate) this.rotateBy(a === "rotl" ? -45 : 45);
+    else if (a === "openall") this.styleOpenings();
     else if (a === "styleall") {
       const src = this.selected;
       if (!confirm(`Boden und Wandfarbe von "${src.name}" auf alle Zimmer dieser Etage übertragen?`)) return;
@@ -283,7 +295,7 @@ export class Editor {
     try {
       const p = JSON.parse(await file.text());
       if (!p.floors?.length || !p.floors.every((f) => f.rooms && f.openings && f.devices)) throw new Error();
-      this.snapshot(); this.plan = normalize(p); this.fi = 0; this.sel = null; this.refresh(); this.fit();
+      this.snapshot(); this.plan = fillDirections(normalize(p)); this.fi = 0; this.sel = null; this.refresh(); this.fit();
     } catch { alert("Das ist keine gültige Grundriss-Datei."); }
   }
 
@@ -348,6 +360,48 @@ export class Editor {
   }
   overHandle([x, y]) { const h = this.rotHandle(); return !!h && Math.hypot(h.x - x, h.y - y) < 18; }
 
+  // --- Öffnungsrichtung ---
+  // Runde Knöpfe neben der ausgewählten Tür: ⇅ andere Raumseite, ⇄ anderer Anschlag
+  openingButtons() {
+    const o = this.selected;
+    if (this.tool !== "select" || this.sel?.type !== "openings" || !o) return [];
+    const st = styleOf(o, this.floor);
+    if (!st || st.fixed) return [];
+    const ang = this.nearestWall([o.x, o.y])?.angle || 0, [cx, cy] = this.screen([o.x, o.y]), half = (o.width * this.scale) / 2;
+    const at = (lx, ly, key, label) => ({ key, label, x: cx + lx * Math.cos(ang) - ly * Math.sin(ang), y: cy + lx * Math.sin(ang) + ly * Math.cos(ang) });
+    return [at(0, (o.flip ? 1 : -1) * 26, "flip", "⇅"), at((o.mirror ? -1 : 1) * (half + 24), 0, "mirror", "⇄")];
+  }
+  setDirection(flip, mirror) {
+    this.snapshot();
+    Object.assign(this.selected, { flip, mirror });
+    this.refresh();
+  }
+  // Aussehen auf alle gleichartigen Türen/Fenster der Etage übertragen
+  styleOpenings() {
+    const src = this.selected, key = styleKey(src, this.floor);
+    const same = this.floor.openings.filter((o) => o !== src && o.type === src.type && styleKey(o, this.floor) === key);
+    if (!same.length) return alert("Es gibt keine weiteren dieser Art auf dieser Etage.");
+    if (!confirm(`Farben auf ${same.length} weitere dieser Art übertragen?`)) return;
+    this.snapshot();
+    for (const o of same) Object.assign(o, { color: src.color || "", frame: src.frame || "" });
+    this.refresh();
+  }
+  // Auswahl der Öffnungsrichtung als kleine Grundriss-Zeichnungen in Lage der Wand
+  directionHtml(o) {
+    const st = styleOf(o, this.floor);
+    if (!st || st.fixed) return "";
+    const ang = ((this.nearestWall([o.x, o.y])?.angle || 0) * 180) / Math.PI, sides = sidesOf(o, this.floor);
+    const where = (flip) => sides[flip ? 1 : 0]?.name || "draußen";
+    const draw = (flip, mirror) => {
+      const sy = flip ? -1 : 1, leaf = (x, r, d) => `<path class="sweep" d="M${x} 0L${x} ${sy * r}A${r} ${r} 0 0 ${sy * d > 0 ? 0 : 1} ${x + d * r} 0Z"/><path class="leaf" d="M${x} 0V${sy * r}"/>`;
+      const body = st.slide ? `<path class="leaf" d="M${mirror ? 0 : -18} ${sy * 5}h18"/><path class="arrow" d="M${mirror ? -2 : 2} ${sy * 13}h${mirror ? 16 : -16}m0 0l${mirror ? -5 : 5} -4m${mirror ? 5 : -5} 4l${mirror ? -5 : 5} 4"/>` : st.leaves === 2 ? leaf(-18, 18, 1) + leaf(18, 18, -1) : leaf(mirror ? 18 : -18, 36, mirror ? -1 : 1);
+      return `<svg viewBox="-42 -42 84 84"><g transform="rotate(${ang.toFixed(1)})"><path class="wall" d="M-42 0H-18M18 0H42"/>${body}</g></svg>`;
+    };
+    const combos = st.leaves === 2 ? [[0, 0], [1, 0]] : [[0, 0], [0, 1], [1, 0], [1, 1]];
+    const on = ([f, m]) => !!f === !!o.flip && (st.leaves === 2 || !!m === !!o.mirror);
+    return `<div class="dirs"><span class="flabel">${st.slide ? "Schieberichtung" : "Öffnungsrichtung"} · ${st.slide ? "läuft auf Seite" : "öffnet nach"}: <b>${esc(where(o.flip))}</b></span><div>${combos.map((c) => `<button data-dir="${c[0]}${st.leaves === 2 ? (o.mirror ? 1 : 0) : c[1]}" class="${on(c) ? "active" : ""}" title="Nach: ${esc(where(c[0]))}" aria-label="Öffnet nach ${esc(where(c[0]))}, Anschlag ${c[1] ? "B" : "A"}">${draw(...c)}</button>`).join("")}</div></div>`;
+  }
+
   down(e) {
     this.canvas.setPointerCapture(e.pointerId);
     const s = this.local(e);
@@ -357,6 +411,8 @@ export class Editor {
     if (this.tool === "rect") { const a = this.snap(p); this.draft = { type: "rect", a, b: a }; }
     else if (this.tool === "select") {
       // Eckpunkt des ausgewählten Raums ziehen
+      const turn = this.openingButtons().find((b) => Math.hypot(b.x - s[0], b.y - s[1]) < 17);
+      if (turn) { const o = this.selected; this.setDirection(turn.key === "flip" ? !o.flip : !!o.flip, turn.key === "mirror" ? !o.mirror : !!o.mirror); return; }
       if (this.overHandle(s)) { this.drag = { kind: "rotate", moved: false }; return; }
       const o = this.selected;
       const vi = this.sel?.type === "rooms" ? o.points.findIndex((v) => Math.hypot(v[0] - p[0], v[1] - p[1]) < 12 / this.scale) : -1;
@@ -380,7 +436,7 @@ export class Editor {
 
   move(e) {
     if (!this.pointers.has(e.pointerId)) {
-      this.canvas.style.cursor = this.tool === "select" && this.overHandle(this.local(e)) ? "grab" : "";
+      this.canvas.style.cursor = this.tool === "select" && this.overHandle(this.local(e)) ? "grab" : this.openingButtons().some((b) => Math.hypot(b.x - this.local(e)[0], b.y - this.local(e)[1]) < 17) ? "pointer" : "";
       if (this.draft?.type === "poly") { this.draft.cursor = this.snap(this.world(this.local(e))); this.draw(); } return; }
     const s = this.local(e);
     if (this.pointers.size === 2) {
@@ -463,6 +519,7 @@ export class Editor {
       if (!w) return;
       this.snapshot();
       const o = { id: uid(), type: this.tool, x: w.x, y: w.y, width: { door: 0.9, window: 1.2, garage: 2.5 }[this.tool], entity: "", cover: "" };
+      if (o.type !== "garage") o.flip = inward(o, this.floor);
       this.floor.openings.push(o);
       this.sel = { type: "openings", id: o.id };
       this.tool = "select";
@@ -663,12 +720,17 @@ const fits = linksOf(o.type) || ["light", "switch"];
         + `<button data-a="copy">Duplizieren</button><button data-a="delete" class="danger">Löschen</button>`;
     } else if (this.sel.type === "openings") {
       const sensors = (id) => ["binary_sensor", "sensor", "input_boolean", "cover"].includes(domainOf(id));
-      box.innerHTML = `<h4>${{ window: "Fenster", door: "Tür", garage: "Garagentor" }[o.type]}</h4>`
-        + field("Kontaktsensor", `<select data-k="entity">${this.options(sensors, o.entity)}</select>`)
+      const key = styleKey(o, this.floor), st = styleOf(o, this.floor);
+      box.innerHTML = `<h4>${st?.name || "Garagentor"}</h4>`
+        + (st ? this.previewHtml() + this.directionHtml(o)
+          + `<span class="flabel">${o.type === "door" ? "Türart" : "Fensterart"}</span><div class="list grid styles">${Object.entries(STYLES[o.type]).map(([k, x]) => `<button data-style="${k}" class="${k === key ? "active" : ""}"><img data-thumb="${o.type}/${k}" alt="">${x.name}</button>`).join("")}</div>` : "")
+        + (st?.glazed || st?.fixed ? "" : colors(o.type === "garage" ? "Torfarbe" : "Türfarbe", "color", o.color, DOOR_COLORS, st?.color || "#9ca3af"))
+        + colors(st?.glazed ? "Rahmenfarbe" : "Zargenfarbe", "frame", o.frame, DOOR_COLORS, st?.frame || "#cbbba5")
+        + (st ? `<button data-a="openall">Farben für alle dieser Art</button>` : "")
+        + (key === "passage" ? "" : field("Kontaktsensor", `<select data-k="entity">${this.options(sensors, o.entity)}</select>`))
         + field(o.type === "garage" ? "Torantrieb" : "Rollladen", `<select data-k="cover">${this.options((id) => domainOf(id) === "cover", o.cover)}</select>`)
-        + (o.type === "door" ? field("Smartlock / Türschloss", `<select data-k="lock">${this.options((id) => isDoorLock(id, this.hass, this.plan), o.lock)}</select>`) : "")
+        + (o.type === "door" && key !== "passage" ? field("Smartlock / Türschloss", `<select data-k="lock">${this.options((id) => isDoorLock(id, this.hass, this.plan), o.lock)}</select>`) : "")
         + field("Breite (m)", num("width", o.width))
-        + `<label class="check"><input type="checkbox" data-k="flip" ${o.flip ? "checked" : ""}> Öffnet zur anderen Seite</label>`
         + `<button data-a="delete" class="danger">Löschen</button>`;
     } else {
       box.innerHTML = `<h4>${esc(this.name(o.entity))}</h4>`
@@ -684,6 +746,7 @@ const fits = linksOf(o.type) || ["light", "switch"];
     const search = box.querySelector(".entsearch");
     if (search) { search.addEventListener("input", () => { this.entFilter = search.value; this.renderEntities(); }); this.renderEntities(); }
     this.drawPreview();
+    if (box.querySelector("img[data-thumb]")) this.loadThumbs();
     box.querySelectorAll("[data-k]").forEach((i) => i.addEventListener("change", () => this.setProp(i.dataset.k, i.type === "checkbox" ? i.checked : i.value)));
   }
 
@@ -692,6 +755,11 @@ const fits = linksOf(o.type) || ["light", "switch"];
     this.snapshot();
     if (k === "look") { this.history.pop(); return this.setLook(v); }
     if (k === "z") { if (n >= 0) o.z = n; else delete o.z; }
+    else if (k === "style") {
+      const before = styleOf(o, this.floor);
+      o.style = v;
+      if (Math.abs(o.width - before.width) < 0.01 || Math.abs(o.width - 0.9) < 0.01) o.width = STYLES[o.type][v].width;
+    }
     else if (k === "facade") this.floor.facade = v;
     else if (k === "floorname") this.floor.name = v || "Etage";
     else if (k === "bgw") { if (n > 0) { this.floor.bg.h *= n / this.floor.bg.w; this.floor.bg.w = n; } }
@@ -713,6 +781,39 @@ const fits = linksOf(o.type) || ["light", "switch"];
     const ids = Object.keys(this.hass.states).filter((id) => DOMAINS.includes(domainOf(id)) && !placed.has(id) && (this.name(id) + " " + id).toLowerCase().includes(q));
     ids.sort((a, b) => DOMAINS.indexOf(domainOf(a)) - DOMAINS.indexOf(domainOf(b)) || this.name(a).localeCompare(this.name(b)));
     list.innerHTML = ids.slice(0, 150).map((id) => `<button data-pick="${esc(id)}" class="${id === this.pick ? "active" : ""}"><b>${esc(this.name(id))}</b><small>${esc(id)}</small></button>`).join("") + (ids.length > 150 ? `<p>${ids.length - 150} weitere – bitte suchen.</p>` : "");
+  }
+
+  // Tür/Fenster als Grundriss-Symbol mit Öffnungsbogen
+  drawOpeningPlan(g, o) {
+    const on = this.sel?.id === o.id, st = styleOf(o, this.floor), W = o.width * this.scale, sy = o.flip ? -1 : 1;
+    const tone = on ? "#03a9f4" : o.type === "window" ? "#3b8fd0" : o.type === "garage" ? "#6b7280" : "#8a5f3f";
+    g.save();
+    g.translate(...this.screen([o.x, o.y]));
+    g.rotate(this.nearestWall([o.x, o.y])?.angle || 0);
+    g.fillStyle = st?.fixed && o.type === "door" ? "#f6f4f0" : on ? "#03a9f4" : o.type === "window" ? "#7cc4ff" : o.color || st?.color || (st ? "#a9d4ee" : "#6b7280");
+    g.fillRect(-W / 2, -5, W, 10);
+    g.strokeStyle = tone;
+    g.lineWidth = 1;
+    g.strokeRect(-W / 2, -5, W, 10);
+    g.lineWidth = on ? 3 : 2;
+    const swing = (x, r, dir) => {
+      const closed = dir > 0 ? 0 : Math.PI, open = (sy * Math.PI) / 2, back = sy * dir < 0;
+      g.beginPath(); g.moveTo(x, 0); g.arc(x, 0, r, closed, open, back); g.closePath();
+      g.globalAlpha = on ? 0.22 : 0.1; g.fillStyle = tone; g.fill(); g.globalAlpha = 1;
+      g.save(); g.lineWidth = 1; g.setLineDash([4, 3]); g.beginPath(); g.arc(x, 0, r, closed, open, back); g.stroke(); g.restore();
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, sy * r); g.stroke();
+      g.beginPath(); g.arc(x, 0, 3.5, 0, 7); g.fillStyle = tone; g.fill();
+    };
+    if (st && !st.fixed) {
+      const dir = o.mirror ? -1 : 1;
+      if (st.slide) {
+        const y = sy * 11, lw = W * (st.part || 1), x0 = o.mirror ? W / 2 - lw : -W / 2, tip = x0 + lw / 2 - dir * lw * 0.35;
+        g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + lw, y); g.stroke();
+        g.beginPath(); g.moveTo(x0 + lw / 2 + dir * lw * 0.3, y + sy * 9); g.lineTo(tip, y + sy * 9); g.lineTo(tip + dir * 6, y + sy * 5); g.moveTo(tip, y + sy * 9); g.lineTo(tip + dir * 6, y + sy * 13); g.lineWidth = 1.5; g.stroke();
+      } else if (st.leaves === 2) { swing(-W / 2, W / 2, 1); swing(W / 2, W / 2, -1); }
+      else swing(o.mirror ? W / 2 : -W / 2, W * (st.part || 1), dir);
+    }
+    g.restore();
   }
 
   draw() {
@@ -787,16 +888,7 @@ const fits = linksOf(o.type) || ["light", "switch"];
       const label = FURNITURE[m.type]?.[0] || m.type, turned = Math.abs(Math.sin(((m.rot || 0) * Math.PI) / 180)) > 0.7;
       if (on || g.measureText(label).width < (turned ? D2 : W2) + 14) g.fillText(label, ...this.screen([m.x, m.y]));
     }
-    for (const o of f.openings) {
-      const w = this.nearestWall([o.x, o.y]);
-      const ang = w ? w.angle : 0;
-      g.save();
-      g.translate(...this.screen([o.x, o.y]));
-      g.rotate(ang);
-      g.fillStyle = this.sel?.id === o.id ? "#03a9f4" : ({ window: "#7cc4ff", garage: "#6b7280" })[o.type] || "#a0785a";
-      g.fillRect((-o.width * this.scale) / 2, -5, o.width * this.scale, 10);
-      g.restore();
-    }
+    for (const o of f.openings) this.drawOpeningPlan(g, o);
     for (const d of f.devices) {
       const p = this.screen([d.x, d.y]);
       g.beginPath();
@@ -819,6 +911,10 @@ const fits = linksOf(o.type) || ["light", "switch"];
       g.fillStyle = text;
       g.font = "11px sans-serif";
       if (this.sel?.id === d.id || this.scale > 55) g.fillText(this.name(d.entity), p[0], p[1] + 20);
+    }
+    for (const b of this.openingButtons()) {
+      g.beginPath(); g.arc(b.x, b.y, 13, 0, 7); g.fillStyle = "#03a9f4"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 3; g.stroke();
+      g.fillStyle = "#fff"; g.font = "bold 16px sans-serif"; g.fillText(b.label, b.x, b.y + 1);
     }
     const grip = this.rotHandle();
     if (grip) {

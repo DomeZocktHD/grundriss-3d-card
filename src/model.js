@@ -149,14 +149,14 @@ export function daylight(states, mode = "auto", now = new Date()) {
 }
 
 // Wie viel Tageslicht durch Fenster (und offene Garagentore) in einen Raum fällt, 0..1
-export function windowLight(floor, room, states) {
+export function windowLight(floor, room, states, isGlass = () => false) {
   let best = 0;
   for (const o of floor.openings) {
     const onEdge = room.points.some((v, i) => projectOnSegment([o.x, o.y], v, room.points[(i + 1) % room.points.length]).dist < 0.15);
     if (!onEdge) continue;
     const cover = o.cover && states[o.cover];
     const position = cover ? (cover.attributes.current_position ?? (cover.state === "closed" ? 0 : 100)) : 100;
-    if (o.type === "window") best = Math.max(best, 0.08 + 0.92 * (position / 100));
+    if (o.type === "window" || isGlass(o)) best = Math.max(best, 0.08 + 0.92 * (position / 100));
     else if (o.type === "garage" && (isOpen(states[o.entity]) || (cover && position > 0))) best = Math.max(best, cover ? position / 100 : 1);
   }
   return best;

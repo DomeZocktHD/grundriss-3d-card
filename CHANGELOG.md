@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.2.0
+
+- Zehn Türarten: Raumtür, Glastür, Doppeltür, Schiebetür, Durchgang, Haustür mit und ohne Seitenteil, Terrassen- und Balkontüren
+- Vier Fensterarten: ein- und zweiflügelig, zum Schieben, fest verglast
+- Farben für Türen, Zargen, Fensterrahmen und Garagentore
+- Der Plan zeigt die Öffnungsrichtung von Türen und Fenstern; sie lässt sich per Antippen ändern
+- Temperatur und Luftfeuchtigkeit mit farbigen Symbolen auf den Raumschildern und Ring-Anzeigen auf der Raumseite
+- Durch Terrassen- und Balkontüren fällt Tageslicht in den Raum
+
 ## 1.1.0
 
 - Möbel und Geräte lassen sich im Editor drehen: am blauen Drehgriff, mit der Taste R oder mit Knöpfen, auch in der 3D-Ansicht. Das geht jetzt auch bei Entitäten wie Thermostat und Klimaanlage

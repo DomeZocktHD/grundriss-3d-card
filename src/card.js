@@ -1,5 +1,7 @@
 // Custom Card: grundriss-3d-card
 import { View3D } from "./view3d.js";
+import { airGauges } from "./air.js";
+import { styleKey, isExterior, fillDirections } from "./doors.js";
 import { Editor } from "./editor.js";
 import { roomClimate, areaEntities, entityShown, placedEntities, normalize, KINDS, kindOf, lampsOf, roomAt, emptyPlan, esc, domainOf, isOpen, ACTIVE, pointInPoly, projectOnSegment } from "./model.js";
 import { Dashboard, mdi, time, dayLabel } from "./dashboard.js";
@@ -98,7 +100,7 @@ class Grundriss3DCard extends HTMLElement {
     this.loadFailed = plan.failed;
     this.uiFailed = ui.failed;
     if (this.loadFailed) this.toast("Der gespeicherte Grundriss konnte nicht geladen werden. Bitte Seite neu laden.");
-    this.plan = plan.value?.floors ? normalize(plan.value) : emptyPlan();
+    this.plan = plan.value?.floors ? fillDirections(normalize(plan.value)) : emptyPlan();
     this.setUi(ui.value);
     this.update(true);
     this.subscribe();
@@ -108,7 +110,7 @@ class Grundriss3DCard extends HTMLElement {
     if (this.unsubs || !this.plan) return;
     const listen = (key, fn) => this._hass.connection.subscribeMessage((msg) => fn(msg.value), { type: "frontend/subscribe_system_data", key });
     this.unsubs = [
-      listen(this.key, (v) => { if (v?.floors && !this.editor && JSON.stringify(v) !== JSON.stringify(this.plan)) { this.plan = normalize(v); this.update(true); } }),
+      listen(this.key, (v) => { if (v?.floors && !this.editor && JSON.stringify(v) !== JSON.stringify(this.plan)) { this.plan = fillDirections(normalize(v)); this.update(true); } }),
       listen(`${this.key}_ui`, (v) => { if (v && !this.uiSaving && JSON.stringify(v) !== JSON.stringify(this.ui)) { this.setUi(v); this.update(); this.renderPanel(this.target?.sub !== "form"); } }),
     ];
     // Ältere HA-Versionen kennen das Abo nicht; dann eben ohne Live-Abgleich
@@ -224,7 +226,7 @@ class Grundriss3DCard extends HTMLElement {
     const mine = (p) => roomAt(floor, [p.x, p.y]) === room;
     const pts = room.points;
     const onEdge = (o) => pts.some((v, i) => projectOnSegment([o.x, o.y], v, pts[(i + 1) % pts.length]).dist < 0.15);
-    return { ...floor, rooms: [room], devices: floor.devices.filter(mine), furniture: floor.furniture.filter(mine), openings: floor.openings.filter(onEdge) };
+    return { ...floor, rooms: [room], devices: floor.devices.filter(mine), furniture: floor.furniture.filter(mine), openings: floor.openings.filter(onEdge).map((o) => (o.type === "garage" ? o : { ...o, style: styleKey(o, floor), ext: isExterior(o, floor) })) };
   }
 
   openRoom(r) {
@@ -244,8 +246,8 @@ class Grundriss3DCard extends HTMLElement {
     const current = this.currentRoom();
     if (!current) return;
     const { floor, room } = current, s = this._hass.states;
-    const air = roomClimate(floor, room, this._hass), num = (v) => v.toLocaleString("de-DE", { maximumFractionDigits: 1 });
-    this.root.querySelector(".rclimate").innerHTML = (air.temp != null ? `<span>${mdi("thermometer")} ${num(air.temp)} °C</span>` : "") + (air.hum != null ? `<span>${mdi("water-percent")} ${num(air.hum)} %</span>` : "");
+    const air = roomClimate(floor, room, this._hass), box = this.root.querySelector(".rclimate"), gauges = airGauges(air, room, this._hass);
+    if (box.dataset.html !== gauges) { box.innerHTML = gauges; box.dataset.html = gauges; }
     // Platzierte Entitäten sind immer dabei, außer sie wurden für diesen Raum ausgeblendet
     const ids = [...new Set([...placedEntities(floor, room).filter((id) => room.ents?.[id] !== false), ...air.ids.filter((id) => s[id] && !id.startsWith("weather.") && room.ents?.[id] !== false), ...areaEntities(room, this._hass).filter((id) => entityShown(id, room, this._hass))])];
     const lit = ids.filter((id) => domainOf(id) === "light" && s[id]?.state === "on");

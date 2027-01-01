@@ -4,7 +4,7 @@ import { Editor } from "./editor.js";
 import { normalize, KINDS, kindOf, lampsOf, roomAt, emptyPlan, esc, domainOf, isOpen, ACTIVE, pointInPoly, projectOnSegment } from "./model.js";
 import { Dashboard, mdi, time, dayLabel } from "./dashboard.js";
 import { ELEMENTS, NAV, showPage, tilesPage, tileForm, readForm, tileName } from "./customize.js";
-import { lockView, updateLock, lockInfo, lockClass } from "./lock.js";
+import { isDoorLock, lockView, updateLock, lockInfo, lockClass } from "./lock.js";
 import css from "./style.css";
 
 const TOGGLE = ["light", "switch", "fan", "input_boolean", "humidifier", "siren"];
@@ -56,6 +56,7 @@ class Grundriss3DCard extends HTMLElement {
     if (this.config.height) this.wrap.style.height = typeof this.config.height === "number" ? `${this.config.height}px` : this.config.height;
     this.panel = this.root.querySelector(".panel");
     this.dash = new Dashboard(this.root.querySelector(".content"), this.config, () => { if (this.target?.nav === "calendar") this.renderPanel(); });
+    this.dash.isDoorLock = (id) => isDoorLock(id, this._hass, this.plan, this.ui?.hide);
     this.dash.start();
     this.floorIndex = 0;
     try {
@@ -305,7 +306,7 @@ class Grundriss3DCard extends HTMLElement {
     if (key === "settings") {
       const sub = this.canCustomize && this.target.sub;
       const page = (title, html) => [title, `<div class="settings">${html}</div>`];
-      if (sub === "show") return page("Anzeige anpassen", showPage(this.ui, this.config.persons?.filter((id) => s[id]) || all("person"), s));
+      if (sub === "show") return page("Anzeige anpassen", showPage(this.ui, this.config.persons?.filter((id) => s[id]) || all("person"), s, all("lock").filter((id) => isDoorLock(id, this._hass, this.plan))));
       if (sub === "tiles") return page("Kacheln unten", tilesPage(this.dash.actionList(), s));
       if (sub === "form") return page(this.target.index < 0 ? "Neue Kachel" : "Kachel ändern", tileForm(this.dash.actionList()[this.target.index] || {}, s, this.ids));
       const mode = { auto: "Automatisch", day: "Tag", night: "Nacht" }[this.view?.mode || "auto"];
@@ -315,7 +316,7 @@ class Grundriss3DCard extends HTMLElement {
       const effects = `<h4>Effekte im Grundriss</h4>${toggle("on", fx.on ? "Effekte: an" : "Effekte: aus")}<div class="row">${toggle("wind", "Wind", "wind")}${toggle("music", "Musik", "music")}${toggle("heat", "Heizung", "heat")}</div>${toggle("animated", fx.animated ? "Darstellung: animiert" : "Darstellung: statisch")}<h4>Ansicht</h4>`;
       return ["Einstellungen", `<div class="settings">${this.canCustomize ? `<h4>Dashboard</h4><button data-sub="tiles" class="primary">Kacheln unten bearbeiten</button><button data-sub="show" class="primary">Anzeige anpassen</button>` : ""}${effects}${admin ? `<button data-a="edit" class="primary">Grundriss bearbeiten</button>` : ""}<button data-a="mode">Tag/Nacht: ${mode}</button><button data-a="walls">Wände hoch/flach</button><button data-a="top">Ansicht von oben</button><button data-a="reset">Ansicht schräg</button><p>3D-Grundriss Version ${__VERSION__}</p></div>`];
     }
-    const security = [...new Set([...all("lock", "alarm_control_panel"), ...this.plan.floors.flatMap((f) => f.openings.map((o) => o.entity))])].filter(Boolean);
+    const security = [...new Set([...all("lock").filter((id) => isDoorLock(id, this._hass, this.plan, this.ui.hide)), ...all("alarm_control_panel"), ...this.plan.floors.flatMap((f) => f.openings.map((o) => o.entity))])].filter(Boolean);
     const [title, ids] = { media: ["Musik und Medien", all("media_player")], light: ["Licht", all("light")], security: ["Sicherheit", security], cover: ["Rollläden", all("cover")], climate: ["Klima", all("climate")] }[key];
     const off = key === "light" ? ids.filter((id) => s[id].state === "on") : [];
     return [title, (off.length ? `<button data-alloff="${off.map(esc).join(",")}">Alle ausschalten</button>` : "") + (ids.map((id) => this.controls(id)).join("") || "<p>Nichts vorhanden.</p>")];

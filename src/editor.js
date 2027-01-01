@@ -2,6 +2,7 @@
 import { KINDS, kindOf, hasWalls, roomAt, areaOf, normalize, uid, esc, emptyPlan, DOMAINS, domainOf, defaultHeight, pointInPoly, centroid, projectOnSegment, wallsOf } from "./model.js";
 
 import { FLOOR_TYPES, floorType, floorCanvas, TILE_M } from "./textures.js";
+import { isDoorLock } from "./lock.js";
 import { View3D } from "./view3d.js";
 import { drawItem, thumb, releasePreview } from "./preview.js";
 import { FURNITURE, CATEGORIES, looksFor, autoLook, linksOf, isTop, onItem, elevation } from "./furniture.js";
@@ -12,7 +13,7 @@ const colors = (label, key, value, list, fallback) => `<div class="colors"><span
 
 const TOOLS = [["select", "Auswählen"], ["rect", "Raum (Rechteck)"], ["poly", "Raum (frei)"], ["window", "Fenster"], ["door", "Tür"], ["garage", "Garagentor"], ["device", "Entität"], ["furniture", "Möbel & Geräte"]];
 const HINTS = {
-  select: "Antippen zum Auswählen, ziehen zum Verschieben. Leere Fläche ziehen = Ansicht bewegen.",
+  select: "Antippen zum Auswählen, ziehen zum Verschieben, am blauen Griff drehen. Leere Fläche ziehen = Ansicht bewegen.",
   rect: "Von einer Ecke zur gegenüberliegenden ziehen.",
   poly: "Ecke für Ecke antippen. Zum Abschließen den ersten Punkt antippen.",
   window: "Auf eine Wand tippen.",
@@ -48,7 +49,7 @@ export class Editor {
         <button data-a="cancel">Abbrechen</button><button data-a="save" class="primary">Speichern</button>
       </div>
       <div class="bar tools">${TOOLS.map(([k, n]) => `<button data-tool="${k}">${n}</button>`).join("")}<span class="grow"></span><span class="modes"><button data-mode="plan">Draufsicht</button><button data-mode="both">Beides</button><button data-mode="d3">3D / Seite</button></span></div>
-      <div class="main"><div class="side"><p class="hint"></p><div class="props"></div></div><div class="work"><div class="canvaswrap"><canvas></canvas></div><div class="pane3d"><div class="view"></div><span class="tip3d">Ziehen dreht · Gegenstand ziehen verschiebt</span></div></div></div>
+      <div class="main"><div class="side"><p class="hint"></p><div class="props"></div></div><div class="work"><div class="canvaswrap"><canvas></canvas></div><div class="pane3d"><div class="view"></div><span class="tip3d">Ziehen dreht · Gegenstand ziehen verschiebt</span><div class="rot3d" hidden><button data-a="rotl" aria-label="Nach links drehen">↺ 45°</button><button data-a="rotr" aria-label="Nach rechts drehen">↻ 45°</button></div></div></div></div>
       <input type="file" class="bgfile" accept="image/*" hidden><input type="file" class="jsonfile" accept="application/json,.json" hidden>`;
     host.append(this.el);
     this.canvas = this.el.querySelector("canvas");
@@ -71,6 +72,7 @@ export class Editor {
       e.stopPropagation();
       if (e.target.matches("input,select")) return;
       if ((e.key === "Delete" || e.key === "Backspace") && this.sel) { e.preventDefault(); this.remove(); }
+      if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey && this.canRotate) { e.preventDefault(); this.rotateBy(e.shiftKey ? -45 : 45); }
     });
     const c = this.canvas;
     c.addEventListener("pointerdown", (e) => this.down(e));
@@ -198,7 +200,7 @@ export class Editor {
     } else {
       const f = this.floor, to = isDevice ? "furniture" : "devices";
       f[this.sel.type] = f[this.sel.type].filter((x) => x.id !== o.id);
-      f[to].push(isDevice ? { id: o.id, type, x: o.x, y: o.y, w: FURNITURE[type][1], d: FURNITURE[type][2], rot: 0, entity: o.entity } : { id: o.id, entity: o.entity, x: o.x, y: o.y, h: defaultHeight(o.entity) });
+      f[to].push(isDevice ? { id: o.id, type, x: o.x, y: o.y, w: FURNITURE[type][1], d: FURNITURE[type][2], rot: o.rot || 0, entity: o.entity } : { id: o.id, entity: o.entity, x: o.x, y: o.y, h: defaultHeight(o.entity), rot: o.rot || 0 });
       this.sel = { type: to, id: o.id };
     }
     this.refresh();
@@ -234,7 +236,7 @@ export class Editor {
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } else if (a === "delete") this.remove();
-    else if (a === "rotl" || a === "rotr") this.setProp("rot", (this.selected.rot || 0) + (a === "rotl" ? -45 : 45));
+    else if ((a === "rotl" || a === "rotr") && this.canRotate) this.rotateBy(a === "rotl" ? -45 : 45);
     else if (a === "styleall") {
       const src = this.selected;
       if (!confirm(`Boden und Wandfarbe von "${src.name}" auf alle Zimmer dieser Etage übertragen?`)) return;
@@ -332,6 +334,18 @@ export class Editor {
   }
   get selected() { return this.sel && this.floor[this.sel.type].find((o) => o.id === this.sel.id); }
 
+  // --- Drehen ---
+  get canRotate() { return !!this.selected && ["furniture", "devices"].includes(this.sel.type); }
+  rotateBy(step) { this.setProp("rot", (this.selected.rot || 0) + step); }
+  // Drehgriff vor der Vorderseite des ausgewählten Gegenstands (Bildschirmkoordinaten)
+  rotHandle() {
+    if (!this.canRotate || this.tool !== "select") return null;
+    const o = this.selected, a = ((o.rot || 0) * Math.PI) / 180, [x, y] = this.screen([o.x, o.y]);
+    const r = (o.w ? Math.max(o.w, o.d) / 2 : 0.15) * this.scale + 34;
+    return { x: x - Math.sin(a) * r, y: y + Math.cos(a) * r, cx: x, cy: y };
+  }
+  overHandle([x, y]) { const h = this.rotHandle(); return !!h && Math.hypot(h.x - x, h.y - y) < 18; }
+
   down(e) {
     this.canvas.setPointerCapture(e.pointerId);
     const s = this.local(e);
@@ -341,6 +355,7 @@ export class Editor {
     if (this.tool === "rect") { const a = this.snap(p); this.draft = { type: "rect", a, b: a }; }
     else if (this.tool === "select") {
       // Eckpunkt des ausgewählten Raums ziehen
+      if (this.overHandle(s)) { this.drag = { kind: "rotate", moved: false }; return; }
       const o = this.selected;
       const vi = this.sel?.type === "rooms" ? o.points.findIndex((v) => Math.hypot(v[0] - p[0], v[1] - p[1]) < 12 / this.scale) : -1;
       if (vi >= 0) this.drag = { kind: "vertex", vi, start: p, moved: false };
@@ -362,7 +377,9 @@ export class Editor {
   }
 
   move(e) {
-    if (!this.pointers.has(e.pointerId)) { if (this.draft?.type === "poly") { this.draft.cursor = this.snap(this.world(this.local(e))); this.draw(); } return; }
+    if (!this.pointers.has(e.pointerId)) {
+      this.canvas.style.cursor = this.tool === "select" && this.overHandle(this.local(e)) ? "grab" : "";
+      if (this.draft?.type === "poly") { this.draft.cursor = this.snap(this.world(this.local(e))); this.draw(); } return; }
     const s = this.local(e);
     if (this.pointers.size === 2) {
       const before = [...this.pointers.values()];
@@ -378,7 +395,13 @@ export class Editor {
     if (this.draft?.type === "rect") this.draft.b = this.snap(p);
     const g = this.drag;
     if (g?.kind === "pan") this.off = [g.off[0] + s[0] - g.start[0], g.off[1] + s[1] - g.start[1]];
-    else if (g) {
+    else if (g?.kind === "rotate") {
+      const o = this.selected, [cx, cy] = this.screen([o.x, o.y]), step = e.shiftKey ? 1 : 15;
+      const deg = (Math.atan2(-(s[0] - cx), s[1] - cy) * 180) / Math.PI, rot = ((Math.round(deg / step) * step) % 360 + 360) % 360;
+      if (rot === (o.rot || 0)) return;
+      if (!g.moved) { this.snapshot(); g.moved = true; }
+      o.rot = rot;
+    } else if (g) {
       const dx = Math.round((p[0] - g.start[0]) * 10) / 10, dy = Math.round((p[1] - g.start[1]) * 10) / 10;
       if (!g.moved && !dx && !dy) return;
       if (!g.moved) { this.snapshot(); g.moved = true; }
@@ -510,6 +533,7 @@ export class Editor {
     this.el.querySelector(".floors").innerHTML = this.plan.floors.map((f, i) => `<button data-floor="${i}" class="${i === this.fi ? "active" : ""}">${esc(f.name)}</button>`).join("");
     this.el.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("active", b.dataset.tool === this.tool));
     this.el.querySelector(".hint").textContent = HINTS[this.tool];
+    this.el.querySelector(".rot3d").hidden = !this.canRotate;
     this.renderProps();
     this.draw();
     // Fokus im Editor halten, damit die Entf-Taste funktioniert
@@ -578,7 +602,7 @@ const fits = linksOf(o.type) || ["light", "switch"];
       box.innerHTML = `<h4>${{ window: "Fenster", door: "Tür", garage: "Garagentor" }[o.type]}</h4>`
         + field("Kontaktsensor", `<select data-k="entity">${this.options(sensors, o.entity)}</select>`)
         + field(o.type === "garage" ? "Torantrieb" : "Rollladen", `<select data-k="cover">${this.options((id) => domainOf(id) === "cover", o.cover)}</select>`)
-        + (o.type === "door" ? field("Smartlock / Türschloss", `<select data-k="lock">${this.options((id) => domainOf(id) === "lock", o.lock)}</select>`) : "")
+        + (o.type === "door" ? field("Smartlock / Türschloss", `<select data-k="lock">${this.options((id) => isDoorLock(id, this.hass, this.plan), o.lock)}</select>`) : "")
         + field("Breite (m)", num("width", o.width))
         + `<label class="check"><input type="checkbox" data-k="flip" ${o.flip ? "checked" : ""}> Öffnet zur anderen Seite</label>`
         + `<button data-a="delete" class="danger">Löschen</button>`;
@@ -587,6 +611,8 @@ const fits = linksOf(o.type) || ["light", "switch"];
         + (autoLook(o.entity, this.hass.states[o.entity]) ? this.previewHtml() : "")
         + this.lookField(o, "")
         + field("Entität", `<select data-k="entity">${this.options((id) => DOMAINS.includes(domainOf(id)), o.entity)}</select>`)
+        + `<div class="row"><button data-a="rotl">↺ 45°</button><button data-a="rotr">↻ 45°</button></div>`
+        + field("Drehung (Grad)", num("rot", o.rot || 0, 5))
         + field("Höhe (m)", num("h", o.h))
         + (["switch", "input_boolean"].includes(domainOf(o.entity)) ? `<label class="check"><input type="checkbox" data-k="lamp" ${o.lamp ? "checked" : ""}> Ist eine Lampe (beleuchtet den Raum)</label>` : "")
         + `<button data-a="delete" class="danger">Gerät entfernen</button>`;
@@ -709,14 +735,43 @@ const fits = linksOf(o.type) || ["light", "switch"];
       const p = this.screen([d.x, d.y]);
       g.beginPath();
       g.arc(...p, 11, 0, 7);
+      const da = ((d.rot || 0) * Math.PI) / 180, tone = this.sel?.id === d.id ? "#03a9f4" : "#64748b";
       g.fillStyle = this.sel?.id === d.id ? "#03a9f4" : ({ light: "#f5a623", media_player: "#8b5cf6", climate: "#ef6c00" })[domainOf(d.entity)] || "#64748b";
       g.fill();
+      // Kleine Spitze zeigt, wohin die Vorderseite schaut
+      if (d.rot || this.sel?.id === d.id) {
+        g.save();
+        g.translate(...p);
+        g.rotate(da);
+        g.fillStyle = tone;
+        g.beginPath(); g.moveTo(-5, 11); g.lineTo(5, 11); g.lineTo(0, 18); g.fill();
+        g.restore();
+      }
       g.fillStyle = "#fff";
       g.font = "bold 12px sans-serif";
       g.fillText(({ light: "L", media_player: "♪", climate: "T", switch: "S", fan: "V", cover: "R" })[domainOf(d.entity)] || "•", ...p);
       g.fillStyle = text;
       g.font = "11px sans-serif";
       if (this.sel?.id === d.id || this.scale > 55) g.fillText(this.name(d.entity), p[0], p[1] + 20);
+    }
+    const grip = this.rotHandle();
+    if (grip) {
+      g.strokeStyle = "#03a9f4";
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(grip.cx, grip.cy); g.lineTo(grip.x, grip.y); g.stroke();
+      g.beginPath(); g.arc(grip.x, grip.y, 13, 0, 7); g.fillStyle = "#03a9f4"; g.fill();
+      g.strokeStyle = "#fff"; g.lineWidth = 3; g.stroke();
+      // Gebogener Pfeil als Symbol
+      g.lineWidth = 2;
+      g.beginPath(); g.arc(grip.x, grip.y, 5.5, -0.4, 4.4); g.stroke();
+      g.fillStyle = "#fff"; g.beginPath(); g.moveTo(grip.x + 1.5, grip.y - 3); g.lineTo(grip.x + 9, grip.y - 2); g.lineTo(grip.x + 5, grip.y - 9); g.fill();
+      if (this.drag?.kind === "rotate") {
+        const label = `${this.selected.rot || 0}°`;
+        g.font = "bold 13px sans-serif";
+        const lw = g.measureText(label).width + 14;
+        g.fillStyle = "#16181d"; g.fillRect(grip.x - lw / 2, grip.y - 42, lw, 22);
+        g.fillStyle = "#fff"; g.fillText(label, grip.x, grip.y - 31);
+      }
     }
     const dr = this.draft;
     if (dr) {

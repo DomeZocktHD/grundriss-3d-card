@@ -4,11 +4,11 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { LAMP_TYPES, kindOf, hasWalls, roomAt, lampsOf, daylight, windowLight, esc, domainOf, iconFor, isOpen, isTilted, lightColor, brightness, pointInPoly, centroid, wallsOf, projectOnSegment, ACTIVE } from "./model.js";
 
 import { lockClass, LOCK_STATES } from "./lock.js";
-import { itemOn, MUSIC_TYPES, PASSABLE } from "./gadgets.js";
+import { AC_TYPES, climateAction, itemOn, MUSIC_TYPES, PASSABLE } from "./gadgets.js";
 import { FURNITURE, elevation, onItem, iconOf, autoLook, buildFurniture } from "./furniture.js";
 
 import { floorType, floorTexture, shadowTexture, screenTexture, coverTexture, TILE_M } from "./textures.js";
-import { wind, notes, heat, breeze, puff, water } from "./effects.js";
+import { wind, notes, heat, airflow, puff, water } from "./effects.js";
 import { roomLight, lightRays } from "./lighting.js";
 
 const WALL_T = 0.14, SILL = 0.9, HEAD = 2.1, GAP = 2;
@@ -272,13 +272,13 @@ export class View3D {
     const info = [temps.length ? `${Math.round(temps[0])}°` : "", !lamps.length ? "" : !on ? "Licht aus" : lamps.length === 1 ? "Licht an" : `${on} von ${lamps.length} an`].filter(Boolean).join(" · ");
     const pill = this.addLabel(`${lamps.length ? `<i class="${on ? "on" : ""}"><ha-icon icon="mdi:lightbulb${on ? "" : "-outline"}"></ha-icon></i>` : ""}<span><b>${esc(room.name)}</b>${info ? `<small>${info}</small>` : ""}</span>`, "roomlabel", new THREE.Vector3(cx + this.off, 0.8, cz), () => this.h.room(mesh.userData.room));
     this.markers[this.markers.length - 1].pill = true;
-    const mine = [...floor.devices, ...floor.furniture.filter((m) => m.entity && (MUSIC_TYPES.includes(m.type) || domainOf(m.entity) === "climate"))].filter((d) => roomAt(floor, [d.x, d.y]) === room).map((d) => st(d.entity));
+    const mine = [...floor.devices, ...floor.furniture.filter((m) => m.entity && (MUSIC_TYPES.includes(m.type) || domainOf(m.entity) === "climate"))].filter((d) => roomAt(floor, [d.x, d.y]) === room).map((d) => st(d.entity) && { ...st(d.entity), action: climateAction(st(d.entity), d.type || autoLook(d.entity, st(d.entity))) });
     const edge = floor.openings.filter((o) => o.type !== "garage" && room.points.some((p, i) => projectOnSegment([o.x, o.y], p, room.points[(i + 1) % room.points.length]).dist < 0.15));
     const badges = [
       this.effect("wind") && hasWalls(room) && edge.some((o) => o.type === "window" && isOpen(st(o.entity))) && ["wind", "weather-windy", "Fenster offen"],
       this.effect("music") && mine.some((s) => s?.entity_id?.startsWith("media_player.") && s.state === "playing") && ["music", "music-note", "Musik läuft"],
-      this.effect("heat") && mine.some((s) => s?.attributes.hvac_action === "heating") && ["heat", "fire", "Heizung läuft"],
-      this.effect("heat") && mine.some((s) => s?.entity_id?.startsWith("climate.") && (s.attributes.hvac_action || (s.state === "cool" ? "cooling" : "")) === "cooling") && ["cool", "snowflake", "Kühlung läuft"],
+      this.effect("heat") && mine.some((s) => s?.action === "heating") && ["heat", "fire", "Heizung läuft"],
+      this.effect("heat") && mine.some((s) => s?.action === "cooling") && ["cool", "snowflake", "Kühlung läuft"],
     ].filter(Boolean);
     if (badges.length) pill.insertAdjacentHTML("beforeend", `<span class="badges">${badges.map(([k, i, n]) => `<em class="${k}" title="${n}"><ha-icon icon="mdi:${i}"></ha-icon></em>`).join("")}</span>`);
     pill.dataset.room = room.name;
@@ -457,11 +457,12 @@ export class View3D {
   device(g, d, base, s) {
     const domain = domainOf(d.entity);
     const look = autoLook(d.entity, s);
-    if (look) return this.furniture(g, { id: d.id, type: look, x: d.x, y: d.y, w: FURNITURE[look][1], d: FURNITURE[look][2], rot: 0, entity: d.entity }, base, s);
+    if (look) return this.furniture(g, { id: d.id, type: look, x: d.x, y: d.y, w: FURNITURE[look][1], d: FURNITURE[look][2], rot: d.rot || 0, entity: d.entity }, base, s);
     const on = s && ACTIVE.includes(s.state);
     const pos = new THREE.Vector3(d.x, Math.min(d.h, 2.4), d.y);
     const node = new THREE.Group();
     node.position.copy(pos);
+    node.rotation.y = -((d.rot || 0) * Math.PI) / 180;
     node.userData.entity = d.entity;
     node.userData.item = d.id;
     this.entityMeshes.push(node);
@@ -515,7 +516,7 @@ export class View3D {
 
   furniture(g, f, base, s) {
     if (!FURNITURE[f.type]) return;
-    const on = itemOn(s), action = s?.attributes.hvac_action || (s?.entity_id?.startsWith("climate.") ? { heat: "heating", cool: "cooling" }[s.state] : undefined);
+    const isAc = AC_TYPES.includes(f.type), action = climateAction(s, f.type), on = isAc && domainOf(f.entity) === "climate" ? !!action : itemOn(s);
     const [r, gg, b] = lightColor(s);
     const color = new THREE.Color().setRGB(r / 255, gg / 255, b / 255, THREE.SRGBColorSpace);
     const level = brightness(s);
@@ -542,7 +543,7 @@ export class View3D {
     }
     // Bewegte Effekte passend zum Gerät
     if (on && MUSIC_TYPES.includes(f.type) && s.state === "playing" && this.effect("music")) { const top = new THREE.Group(); top.position.y = h * 0.8; node.add(top); notes(top, this.anim); }
-    if (on && ["ac", "acmobile"].includes(f.type) && this.effect("heat")) breeze(node, this.anim, { y: f.type === "ac" ? 0.04 : h * 0.8, width: f.w, warm: action === "heating" });
+    if (on && isAc && this.effect("heat")) airflow(node, this.anim, { y: f.type === "ac" ? 0.05 : h * 0.8, width: f.w, floorY: -z, action: action || "cooling" });
     if (on && ["radiator", "fanheater"].includes(f.type) && this.effect("heat")) heat(node, this.anim, 0);
     if (f.type === "underfloor") this.underfloor(g, f, on, action === "cooling");
     node.userData.item = f.id;

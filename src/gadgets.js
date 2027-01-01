@@ -112,6 +112,21 @@ export function itemOn(s) {
   }
 }
 
+export const AC_TYPES = ["ac", "acmobile"];
+// Was macht das Klimagerät? Bei Klimaanlagen zählt die gewählte Betriebsart, denn viele melden
+// kein hvac_action oder stehen zwischendurch auf "idle". Heizkörper zeigen nur echtes Heizen.
+export function climateAction(s, type) {
+  if (!s || domainOf(s.entity_id) !== "climate" || ["off", "unavailable", "unknown"].includes(s.state)) return null;
+  const a = s.attributes, mode = { heat: "heating", cool: "cooling", dry: "drying", fan_only: "fan" }[s.state];
+  if (AC_TYPES.includes(type)) {
+    if (mode) return mode;
+    if (["heating", "cooling", "drying", "fan"].includes(a.hvac_action)) return a.hvac_action;
+    const now = a.current_temperature, want = a.temperature ?? (now > a.target_temp_high ? a.target_temp_high : now < a.target_temp_low ? a.target_temp_low : now);
+    return now == null || want == null || now === want ? "fan" : now > want ? "cooling" : "heating";
+  }
+  return a.hvac_action || (mode === "cooling" ? mode : type && mode) || null;
+}
+
 // t: Werkzeuge aus furniture.js; liefert optional { robot } zurück
 export function buildGadget(f, h, ctx, t) {
   const { g, mat, add, box, cyl, screen, glow, legs, WOOD, DARK, WHITE, FABRIC } = t;

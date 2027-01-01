@@ -91,6 +91,8 @@ export function notes(parent, anim) {
   ping(parent, anim, V(0, 0, 0), 0x8b3fe0);
 }
 
+const heatSpot = () => texture("heat", (g) => { const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, "rgba(255,255,255,.9)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+
 // Wärme: wellige Linien steigen auf, darunter glüht der Boden
 export function heat(parent, anim, floorY) {
   for (let i = 0; i < 4; i++) {
@@ -101,7 +103,7 @@ export function heat(parent, anim, floorY) {
     });
   }
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.MeshBasicMaterial({
-    map: texture("heat", (g) => { const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, "rgba(255,255,255,.9)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }),
+    map: heatSpot(),
     color: 0xff5a1f, transparent: true, depthWrite: false,
   }));
   glow.rotation.x = -Math.PI / 2;
@@ -111,15 +113,23 @@ export function heat(parent, anim, floorY) {
   ping(parent, anim, V(0, 0.2, 0), 0xf2621d);
 }
 
-// Luftstrom der Klimaanlage (kühl blau, heizend orange) oder des Ventilators
-export function breeze(parent, anim, { y, width, warm }) {
-  for (let i = 0; i < 5; i++) {
-    const x = (i / 4 - 0.5) * width * 0.85;
+// Klimaanlage im Stil des Heizkörpers: kühle Luft fällt blau in den Raum, warme steigt orange auf
+const AIR = { cooling: [0x1f8fff, 0x8fd0ff, 0x1f8fff], heating: [0xf2621d, 0xff9a3c, 0xff5a1f], other: [0x8fa3b8, 0xc3d0dc, 0x9fb2c6] };
+export function airflow(parent, anim, { y, width, floorY, action }) {
+  const [dark, light, glowColor] = AIR[action] || AIR.other, warm = action === "heating", drop = y - floorY - 0.12;
+  for (let i = 0; i < 7; i++) {
+    const x = (i / 6 - 0.5) * width * 0.9;
     streak(parent, anim, {
-      color: warm ? (i % 2 ? 0xf2621d : 0xffa657) : i % 2 ? 0x2f9bff : 0x9fd6ff, width: 0.045, speed: 0.5, phase: (i * 0.41) % 1, side: V(1, 0.15, 0).normalize(),
-      path: (u, t) => V(x * (1 + u * 0.5) + Math.sin(u * 8 - t * 4 + i) * 0.05, y - u * u * Math.min(0.8, y * 0.8), 0.1 + u * 1.15),
+      color: i % 2 ? dark : light, width: 0.055, speed: 0.38, phase: (i * 0.29) % 1, length: 0.7, side: V(1, 0.1, 0).normalize(),
+      path: (u, t) => V(x * (1 + u * 0.35) + Math.sin(u * 12 - t * 5 + i) * 0.07, warm ? y + u * u * 0.95 - Math.sin(u * Math.PI) * 0.12 : y - Math.pow(u, 1.5) * drop, 0.1 + u * (warm ? 0.75 : 1.15)),
     });
   }
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(2.2, width * 2.4), 2.2), new THREE.MeshBasicMaterial({ map: heatSpot(), color: glowColor, transparent: true, depthWrite: false }));
+  glow.rotation.x = -Math.PI / 2;
+  glow.position.set(0, floorY + 0.012, 0.75);
+  parent.add(glow);
+  anim.push((t) => (glow.material.opacity = 0.45 + 0.2 * Math.sin(t * 2.2)));
+  ping(parent, anim, V(0, y, 0.1), dark);
 }
 
 // Dampf oder saubere Luft nach oben

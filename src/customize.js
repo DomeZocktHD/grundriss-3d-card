@@ -34,11 +34,12 @@ export function snapshot(ids, states) {
 export const tileName = (a, states) => a.name || states[a.entity]?.attributes.friendly_name || a.entity || "Kachel";
 const toggle = (attr, on, label) => `<button class="sw ${on ? "on" : ""}" role="switch" aria-checked="${on}" aria-label="${esc(label)}" ${attr}><i></i></button>`;
 
-export function showPage(ui, persons, states) {
+export function showPage(ui, persons, states, locks = []) {
   const row = (key, label) => `<div class="srow"><span>${esc(label)}</span>${toggle(`data-hide="${esc(key)}"`, !ui.hide[key], label)}</div>`;
   return `<button data-sub="">${mdi("arrow-left")} Einstellungen</button>
     <h4>Auf dem Dashboard</h4>${ELEMENTS.map(([k, n]) => row(k, n)).join("")}
     ${persons.length ? `<h4>Personen</h4>${persons.map((id) => row(id, states[id].attributes.friendly_name || id)).join("")}` : ""}
+    ${locks.length ? `<h4>Türschlösser in der Fenster-Karte</h4>${locks.map((id) => row(id, states[id].attributes.friendly_name || id)).join("")}` : ""}
     <h4>Leiste links</h4>${NAV.map(([k, n]) => row(`nav_${k}`, n)).join("")}`;
 }
 

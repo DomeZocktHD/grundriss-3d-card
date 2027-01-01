@@ -8,6 +8,19 @@ export const LOCK_STATES = {
 };
 export const lockClass = (s) => (!s || ["unavailable", "unknown"].includes(s.state) ? "offline" : ["locking", "unlocking", "opening"].includes(s.state) ? `moving ${s.state}` : s.state);
 
+// Viele Geräte melden Bediensperre oder Kindersicherung ebenfalls als "lock".
+const CHILD_LOCK = /bedien(ungs)?sperre|tasten(feld)?sperre|ger(ä|ae|a)tesperre|display ?sperre|kinder(sicherung|sperre|schutz)|child[ _-]?(lock|protection|safety)|(^|[ ._-])(key|button|panel|control|operation|device|screen|ui)[ _-]?lock(?!ed)/i;
+const APPLIANCE = ["climate", "humidifier", "fan", "vacuum", "lawn_mower", "water_heater", "media_player"];
+export function isDoorLock(id, hass, plan, hide = {}) {
+  if (!id.startsWith("lock.") || hide[id]) return false;
+  // Im Editor einer Tür zugeordnet: auf jeden Fall ein Türschloss
+  if (doorOf(id, plan)) return true;
+  const entry = hass.entities?.[id];
+  if (entry?.entity_category || entry?.hidden || CHILD_LOCK.test(`${id} ${hass.states[id]?.attributes.friendly_name || ""}`)) return false;
+  // Gehört die Sperre zu einem Thermostat, Lüfter usw., ist es ebenfalls keine Tür
+  return !(entry?.device_id && Object.values(hass.entities).some((e) => e.device_id === entry.device_id && APPLIANCE.includes(e.entity_id.split(".")[0])));
+}
+
 const doorOf = (id, plan) => plan?.floors.flatMap((f) => f.openings).find((o) => o.lock === id);
 function battery(id, hass) {
   const direct = hass.states[id]?.attributes.battery_level;

@@ -37,7 +37,7 @@ Tippe auf das Zahnrad links unten und dann auf **Grundriss bearbeiten** (nur als
 2. **Raum (Rechteck)** aufziehen oder **Raum (frei)** Ecke für Ecke. Rechts- oder linksherum ist egal. Name und genaue Maße stellst du links ein.
 3. **Fenster** und **Tür**: auf eine Wand tippen, dann Kontaktsensor und ggf. Rollladen zuordnen.
 4. **Entität**: in der Liste wählen, dann in den Plan tippen. Danach links bei **Darstellung** festlegen, wie sie aussieht. Oder beim Raum einen **HA-Bereich** wählen und **Geräte des Bereichs einfügen**.
-5. **Möbel & Geräte**: Stück wählen, in den Plan tippen. Mit dem Finger oder der Maus verschieben; links drehen, Größe ändern, **Duplizieren** oder **Löschen** (auch Entf-Taste).
+5. **Möbel & Geräte**: Stück wählen, in den Plan tippen. Mit dem Finger oder der Maus verschieben. Am blauen **Drehgriff** drehen (in 15°-Schritten, mit Umschalttaste frei), ebenso mit der Taste R oder den Knöpfen links und in der 3D-Ansicht. Links Größe ändern, **Duplizieren** oder **Löschen** (auch Entf-Taste).
 6. Weitere Stockwerke mit **+ Etage** (siehe unten).
 7. **Speichern**. Mit **Export** kannst du zusätzlich eine Sicherung herunterladen.
 
@@ -120,6 +120,7 @@ Die Aktionen rufen deine Szenen oder Skripte auf. Was sie tun, legst du in Home 
 |---|---|---|
 | Fenster oder Außentür offen | blauer Wind weht ins Zimmer | Kontaktsensor, im Editor dem Fenster zugeordnet |
 | Lautsprecher spielt | violette Noten und Ringe | `media_player` im Plan platziert |
+| Klimaanlage auf Kühlen / Heizen | blaue Luft strömt heraus / orange Wärme steigt auf | `climate`-Entität, im Editor als Klimaanlage dargestellt |
 | Heizung heizt | orange Wärme steigt vom Heizkörper auf | `climate`-Entität, die `hvac_action: heating` meldet |
 
 Dazu bekommt das Raumschild ein passendes Symbol. Unter **Einstellungen** kannst du jeden Effekt einzeln abschalten oder auf eine statische Darstellung wechseln. Das gilt pro Gerät (Tablet und Handy getrennt). Ist Wind abgeschaltet, werden offene Fenster rot markiert.
@@ -145,6 +146,8 @@ Unter **Möbel & Geräte** findest du über 100 Modelle mit Vorschaubild und Suc
 - **Saug- und Mähroboter:** fahren im Plan herum, solange sie arbeiten. Der Weg ist nachgestellt und nicht die echte Position.
 
 ## Smartlock
+
+Bediensperren und Kindersicherungen von Thermostaten und anderen Geräten zählen nicht als Türschloss. Rutscht doch eine durch, schalte sie unter **Anzeige anpassen → Türschlösser in der Fenster-Karte** aus.
 
 Im Editor die Tür antippen und links bei **Smartlock / Türschloss** das Schloss auswählen. An der Tür leuchtet dann ein Ring: grün = verriegelt, orange = entriegelt, blau = Riegel fährt, rot = klemmt.
 

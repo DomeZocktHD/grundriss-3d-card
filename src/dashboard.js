@@ -22,6 +22,7 @@ export class Dashboard {
     this.config = config;
     this.onChange = onChange;
     this.ui = { hide: {}, actions: null };
+    this.isDoorLock = () => true;
     this.forecast = [];
     this.events = [];
     this.actions = [];
@@ -138,7 +139,7 @@ export class Dashboard {
   }
 
   renderSafety() {
-    const n = this.summary.open, locks = this.ids("lock");
+    const n = this.summary.open, locks = this.ids("lock").filter((id) => this.isDoorLock(id));
     const unlocked = locks.filter((id) => this.hass.states[id].state !== "locked");
     const sub = locks.length ? (unlocked.length === 1 ? `${this.hass.states[unlocked[0]].attributes.friendly_name || "Schloss"} entriegelt` : unlocked.length ? `${unlocked.length} Schlösser entriegelt` : locks.length === 1 ? `${this.hass.states[locks[0]].attributes.friendly_name || "Haustür"} verriegelt` : "Alle Schlösser verriegelt") : n ? "Bitte prüfen" : "Alles in Ordnung";
     const el = this.el.querySelector(".tile-safe");

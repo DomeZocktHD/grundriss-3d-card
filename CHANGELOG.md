@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.1.0
+
+- Möbel und Geräte lassen sich im Editor drehen: am blauen Drehgriff, mit der Taste R oder mit Knöpfen, auch in der 3D-Ansicht. Das geht jetzt auch bei Entitäten wie Thermostat und Klimaanlage
+- Klimaanlage: blaue, kühle Luft beim Kühlen und orange Wärme beim Heizen
+- Bediensperren und Kindersicherungen von Thermostaten zählen nicht mehr als offenes Türschloss
+- Türschlösser lassen sich in den Einstellungen einzeln aus der Fenster-Karte nehmen
+
 ## 1.0.0
 
 Erste Version über den Marketplace.
